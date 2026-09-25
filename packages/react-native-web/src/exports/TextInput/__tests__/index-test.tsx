@@ -8,7 +8,16 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { domEvent } from 'dom-event-testing-library';
 import { type ComponentProps, createRef } from 'react';
-import { assert, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  type MockInstance,
+  test,
+  vi
+} from 'vitest';
 
 import TextInput from '..';
 import type { PlatformMethods } from '../../../types';
@@ -362,6 +371,53 @@ describe('components/TextInput', () => {
     const input = findInput(container);
     fireEvent.change(input, { target: { value: 'a' } });
     expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  describe('prop "onContentSizeChange"', () => {
+    // jsdom has no layout, so report a height that only depends on the
+    // content (like a zero-height textarea would) and no width.
+    let scrollHeight: MockInstance<() => number>;
+    beforeEach(() => {
+      scrollHeight = vi
+        .spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+        .mockImplementation(function (this: HTMLTextAreaElement) {
+          return this.style.height === '0px'
+            ? this.value.split('\n').length * 10
+            : 0;
+        });
+    });
+    afterEach(() => {
+      scrollHeight.mockRestore();
+    });
+
+    test('is called when the content shrinks', () => {
+      const onContentSizeChange = vi.fn();
+      const { container } = render(
+        <TextInput
+          multiline
+          onContentSizeChange={onContentSizeChange}
+          style={{ height: 100 }}
+        />
+      );
+      const textarea = findTextArea(container);
+      expect(onContentSizeChange).toHaveBeenCalledOnce();
+      expect(onContentSizeChange).toHaveBeenLastCalledWith({
+        nativeEvent: { contentSize: { height: 10, width: 0 } }
+      });
+      fireEvent.change(textarea, { target: { value: 'a\nb\nc' } });
+      expect(onContentSizeChange).toHaveBeenCalledTimes(2);
+      expect(onContentSizeChange).toHaveBeenLastCalledWith({
+        nativeEvent: { contentSize: { height: 30, width: 0 } }
+      });
+      fireEvent.change(textarea, { target: { value: 'a' } });
+      expect(onContentSizeChange).toHaveBeenCalledTimes(3);
+      expect(onContentSizeChange).toHaveBeenLastCalledWith({
+        nativeEvent: { contentSize: { height: 10, width: 0 } }
+      });
+      // the textarea itself is left untouched
+      expect(textarea.style.height).toBe('100px');
+      expect(container.querySelectorAll('textarea')).toHaveLength(1);
+    });
   });
 
   test('prop "onChangeText"', () => {
