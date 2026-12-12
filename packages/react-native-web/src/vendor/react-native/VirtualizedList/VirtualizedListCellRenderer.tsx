@@ -35,6 +35,7 @@ export type Props<ItemT> = {
   inversionStyle: ViewStyleProp;
   item: ItemT;
   onCellLayout?: (event: LayoutEvent, cellKey: string, index: number) => void;
+  pagingEnabled?: boolean | null;
   onCellFocusCapture?: (event: FocusEvent) => void;
   onUnmount: (cellKey: string) => void;
   onUpdateSeparators: (
@@ -167,6 +168,7 @@ export default class CellRenderer<ItemT> extends Component<
       inversionStyle,
       onCellFocusCapture,
       onCellLayout,
+      pagingEnabled,
       renderItem
     } = this.props;
     const element = this._renderElement(
@@ -183,13 +185,17 @@ export default class CellRenderer<ItemT> extends Component<
       : ItemSeparatorComponent && (
           <ItemSeparatorComponent {...this.state.separatorProps} />
         );
-    const cellStyle = inversionStyle
+    const layoutStyle = inversionStyle
       ? horizontal
         ? [styles.rowReverse, inversionStyle]
         : [styles.columnReverse, inversionStyle]
       : horizontal
         ? [styles.row, inversionStyle]
         : inversionStyle;
+    // REACT-NATIVE-WEB patch to preserve during future RN merges: snap to cells when paging.
+    const cellStyle = pagingEnabled
+      ? [layoutStyle, styles.pagingEnabledCell]
+      : layoutStyle;
     const result = !CellRendererComponent ? (
       <View
         style={cellStyle}
@@ -223,6 +229,9 @@ export default class CellRenderer<ItemT> extends Component<
 }
 
 const styles = StyleSheet.create({
+  pagingEnabledCell: {
+    scrollSnapAlign: 'start'
+  },
   row: {
     flexDirection: 'row'
   },
