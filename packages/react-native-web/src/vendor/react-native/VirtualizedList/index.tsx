@@ -939,6 +939,7 @@ class VirtualizedList extends StateSafePureComponent<Props, State> {
           index={ii}
           inversionStyle={inversionStyle}
           item={item}
+          pagingEnabled={this.props.pagingEnabled}
           key={key}
           prevCellKey={prevCellKey}
           onUpdateSeparators={this._onUpdateSeparators}
@@ -1050,7 +1051,11 @@ class VirtualizedList extends StateSafePureComponent<Props, State> {
         >
           <View
             onLayout={this._onLayoutHeader}
-            style={[inversionStyle, this.props.ListHeaderComponentStyle]}
+            style={[
+              inversionStyle,
+              this.props.pagingEnabled && styles.pagingEnabledCell,
+              this.props.ListHeaderComponentStyle
+            ]}
           >
             {element}
           </View>
@@ -1164,7 +1169,11 @@ class VirtualizedList extends StateSafePureComponent<Props, State> {
         >
           <View
             onLayout={this._onLayoutFooter}
-            style={[inversionStyle, this.props.ListFooterComponentStyle]}
+            style={[
+              inversionStyle,
+              this.props.pagingEnabled && styles.pagingEnabledCell,
+              this.props.ListFooterComponentStyle
+            ]}
           >
             {element}
           </View>
@@ -1190,6 +1199,8 @@ class VirtualizedList extends StateSafePureComponent<Props, State> {
           ? this.props.invertStickyHeaders
           : this.props.inverted,
       stickyHeaderIndices,
+      // REACT-NATIVE-WEB patch: wrapping the cells would break their layout measurements
+      childrenHandlePaging: true,
       style: inversionStyle
         ? [inversionStyle, this.props.style]
         : this.props.style
@@ -2099,6 +2110,9 @@ class VirtualizedList extends StateSafePureComponent<Props, State> {
 }
 
 const styles = StyleSheet.create({
+  pagingEnabledCell: {
+    scrollSnapAlign: 'start'
+  },
   verticallyInverted: {
     transform: 'scaleY(-1)'
   },
