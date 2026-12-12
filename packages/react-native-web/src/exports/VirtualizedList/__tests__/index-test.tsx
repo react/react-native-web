@@ -116,4 +116,34 @@ describe('components/VirtualizedList', () => {
       expect(list.scrollTop).toBe(215);
     });
   });
+
+  describe('prop "pagingEnabled"', () => {
+    test.each([true, false])(
+      'does not wrap the cells, so their layout is relative to the content (horizontal: %s)',
+      (horizontal) => {
+        const { getByTestId } = render(
+          <VirtualizedList
+            ListFooterComponent={<div data-testid="footer" />}
+            ListHeaderComponent={<div data-testid="header" />}
+            data={[0, 1, 2]}
+            getItem={(data: Array<number>, index: number) => data[index]}
+            getItemCount={(data: Array<number>) => data.length}
+            horizontal={horizontal}
+            keyExtractor={String}
+            pagingEnabled
+            renderItem={({ item }) => (
+              <div data-testid={`item-${String(item)}`} />
+            )}
+            testID="list"
+          />
+        );
+        const content = getByTestId('list').firstElementChild;
+        for (const id of ['header', 'item-0', 'item-1', 'item-2', 'footer']) {
+          const cell = getByTestId(id).parentElement as HTMLElement;
+          expect(cell.parentElement).toBe(content);
+          expect(window.getComputedStyle(cell).scrollSnapAlign).toBe('start');
+        }
+      }
+    );
+  });
 });

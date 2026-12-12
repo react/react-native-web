@@ -39,6 +39,8 @@ export type Props = Omit<ViewProps, 'onScroll'> & {
   onContentSizeChange?: (width: number, height: number) => void;
   onScroll?: (e: ScrollEvent) => void;
   pagingEnabled?: boolean;
+  // The children set their own snap alignment (used by lists, which measure them)
+  childrenHandlePaging?: boolean;
   refreshControl?: ReactNode;
   scrollEnabled?: boolean;
   scrollEventThrottle?: number;
@@ -328,6 +330,7 @@ class ScrollView extends Component<ScrollViewProps> {
       refreshControl,
       stickyHeaderIndices,
       pagingEnabled,
+      childrenHandlePaging,
       /* oxlint-disable no-unused-vars */
       forwardedRef,
       keyboardDismissMode,
@@ -359,13 +362,16 @@ class ScrollView extends Component<ScrollViewProps> {
     const hasStickyHeaderIndices =
       !horizontal && Array.isArray(stickyHeaderIndices);
     const children =
-      hasStickyHeaderIndices || pagingEnabled
+      hasStickyHeaderIndices || (pagingEnabled && !childrenHandlePaging)
         ? Children.map(this.props.children, (child, i) => {
             const isSticky =
               hasStickyHeaderIndices &&
               stickyHeaderIndices != null &&
               stickyHeaderIndices.indexOf(i) > -1;
-            if (child != null && (isSticky || pagingEnabled)) {
+            if (
+              child != null &&
+              (isSticky || (pagingEnabled && !childrenHandlePaging))
+            ) {
               return (
                 <View
                   style={[
