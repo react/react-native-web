@@ -486,6 +486,8 @@ class VirtualizedList extends StateSafePureComponent<Props, State> {
 
   // REACT-NATIVE-WEB patch to preserve during future RN merges: Support inverted wheel scroller.
   invertedWheelEventHandler: (ev: InvertedWheelEvent) => void;
+  // Fractions of a pixel that the browser dropped when we last set a scroll position
+  _wheelRemainders: WeakMap<object, number> = new WeakMap();
 
   constructor(props: Props) {
     super(props);
@@ -571,22 +573,38 @@ class VirtualizedList extends StateSafePureComponent<Props, State> {
         this._scrollRef.getScrollableNode
       ) {
         const node = this._scrollRef.getScrollableNode();
-        if (this.props.horizontal) {
-          ev.target.scrollLeft += targetDelta;
-          const nextScrollLeft = node.scrollLeft - leftoverDelta;
-          node.scrollLeft = !this.props.getItemLayout
-            ? Math.min(nextScrollLeft, this._totalCellLength)
-            : nextScrollLeft;
-        } else {
-          ev.target.scrollTop += targetDelta;
-          const nextScrollTop = node.scrollTop - leftoverDelta;
-          node.scrollTop = !this.props.getItemLayout
-            ? Math.min(nextScrollTop, this._totalCellLength)
-            : nextScrollTop;
-        }
+        const offsetProp = this.props.horizontal ? 'scrollLeft' : 'scrollTop';
+        this._scrollByWheel(ev.target, offsetProp, targetDelta);
+        this._scrollByWheel(
+          node,
+          offsetProp,
+          -leftoverDelta,
+          this.props.getItemLayout ? undefined : this._totalCellLength
+        );
         ev.preventDefault();
       }
     };
+  }
+
+  // REACT-NATIVE-WEB patch to preserve during future RN merges: Support inverted wheel scroller.
+  // Browsers snap scroll positions, so small or fractional wheel deltas would be
+  // rounded away (or up) on every event. Carry the difference over to the next one.
+  _scrollByWheel(
+    node: any,
+    offsetProp: 'scrollLeft' | 'scrollTop',
+    delta: number,
+    maxOffset: number = Infinity
+  ) {
+    if (delta === 0) {
+      return;
+    }
+    const offset =
+      node[offsetProp] + delta + (this._wheelRemainders.get(node) || 0);
+    const nextOffset = Math.min(offset, maxOffset);
+    node[offsetProp] = nextOffset;
+    const remainder = nextOffset - node[offsetProp];
+    // A larger difference means we reached an edge, there's nothing to carry over
+    this._wheelRemainders.set(node, Math.abs(remainder) < 1 ? remainder : 0);
   }
 
   _checkProps(props: Props) {

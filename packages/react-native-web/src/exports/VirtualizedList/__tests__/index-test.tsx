@@ -7,7 +7,9 @@ function mockScrollMetrics(
   node: HTMLElement,
   offset: number,
   length: number,
-  horizontal = false
+  horizontal = false,
+  // Browsers snap scroll positions, by default the mock keeps the exact value
+  snap: (value: number) => number = (value) => value
 ) {
   const clientLength = 100;
   let current = offset;
@@ -24,7 +26,7 @@ function mockScrollMetrics(
       configurable: true,
       get: () => current,
       set: (value: number) => {
-        current = Math.max(0, Math.min(value, length - clientLength));
+        current = snap(Math.max(0, Math.min(value, length - clientLength)));
       }
     }
   });
@@ -114,6 +116,29 @@ describe('components/VirtualizedList', () => {
       expect(wheel(nested, -20).defaultPrevented).toBe(true);
       expect(nested.scrollTop).toBe(0);
       expect(list.scrollTop).toBe(215);
+    });
+
+    test.each([0.4, 1.4, 2.5])(
+      'does not lose or add distance with a wheel delta of %s',
+      (delta) => {
+        const { getByTestId } = renderList();
+        const list = getByTestId('list');
+        mockScrollMetrics(list, 300, 500, false, Math.round);
+        for (let i = 0; i < 40; i++) {
+          wheel(list, delta);
+        }
+        expect(Math.abs(list.scrollTop - (300 - 40 * delta))).toBeLessThan(1);
+      }
+    );
+
+    test('does not carry a fraction over from a scroll that hit the end', () => {
+      const { getByTestId } = renderList();
+      const list = getByTestId('list');
+      mockScrollMetrics(list, 1, 500, false, Math.round);
+      wheel(list, 50.4);
+      expect(list.scrollTop).toBe(0);
+      wheel(list, -10);
+      expect(list.scrollTop).toBe(10);
     });
   });
 });
