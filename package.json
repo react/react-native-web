@@ -16,6 +16,7 @@
     "module-map": "node ./scripts/createModuleMap.ts --write",
     "release": "node ./scripts/releasePackages.ts",
     "prepare": "husky",
+    "signoff": "git config --bool dco.signoff",
     "typecheck": "tsc -b",
     "test": "pnpm typecheck && pnpm format && pnpm lint && pnpm unit",
     "unit": "vitest run",

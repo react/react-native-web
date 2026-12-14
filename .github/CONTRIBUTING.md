@@ -98,6 +98,7 @@ Please open an issue with a proposal for a new feature or refactoring before sta
 2. If you've added code that should be tested, add tests!
 3. If you've changed APIs, update the documentation.
 4. Ensure the tests pass (`pnpm test`).
+5. Sign off each commit to certify the [DCO](https://developercertificate.org/). Use `pnpm signoff on|off` to turn automatic sign-off on or off.
 
 You should see a pre-commit hook run before each commit.
 
