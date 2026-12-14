@@ -153,16 +153,16 @@ const View = (
     writingDirection
   });
 
-  const hasLayout = onLayout != null;
   const hasResponder = requiresResponderSystem(responderConfig);
+  const hasLayout = onLayout != null;
 
-  if (!hasLayout && !hasResponder) {
-    return element;
-  }
-
-  return (
+  return hasResponder || hasLayout ? (
     <>
       {element}
+
+      {hasResponder && (
+        <ResponderEvents config={responderConfig} hostRef={hostRef} />
+      )}
 
       {hasLayout && (
         <ElementLayout
@@ -171,11 +171,9 @@ const View = (
           onLayout={onLayout}
         />
       )}
-
-      {hasResponder && (
-        <ResponderEvents config={responderConfig} hostRef={hostRef} />
-      )}
     </>
+  ) : (
+    element
   );
 };
 

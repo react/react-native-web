@@ -191,17 +191,17 @@ const Text = (
     </TextAncestorContext.Provider>
   );
 
+  const hasResponder = requiresResponderSystem(responderConfig);
   const hasLayout = onLayout != null;
   const hasTextLayout = !hasTextAncestor && onTextLayout != null;
-  const hasResponder = requiresResponderSystem(responderConfig);
 
-  if (!hasLayout && !hasTextLayout && !hasResponder) {
-    return host;
-  }
-
-  return (
+  return hasResponder || hasLayout || hasTextLayout ? (
     <>
       {host}
+
+      {hasResponder && (
+        <ResponderEvents config={responderConfig} hostRef={hostRef} />
+      )}
 
       {hasLayout && (
         <ElementLayout
@@ -219,11 +219,9 @@ const Text = (
           onTextLayout={onTextLayout}
         />
       )}
-
-      {hasResponder && (
-        <ResponderEvents config={responderConfig} hostRef={hostRef} />
-      )}
     </>
+  ) : (
+    host
   );
 };
 

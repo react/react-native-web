@@ -503,16 +503,16 @@ const TextInput = (
     writingDirection
   });
 
-  const hasLayout = onLayout != null;
   const hasResponder = requiresResponderSystem(responderConfig);
+  const hasLayout = onLayout != null;
 
-  if (!hasLayout && !hasResponder) {
-    return element;
-  }
-
-  return (
+  return hasResponder || hasLayout ? (
     <>
       {element}
+
+      {hasResponder && (
+        <ResponderEvents config={responderConfig} hostRef={hostRef} />
+      )}
 
       {hasLayout && (
         <ElementLayout
@@ -521,11 +521,9 @@ const TextInput = (
           onLayout={onLayout}
         />
       )}
-
-      {hasResponder && (
-        <ResponderEvents config={responderConfig} hostRef={hostRef} />
-      )}
     </>
+  ) : (
+    element
   );
 };
 
