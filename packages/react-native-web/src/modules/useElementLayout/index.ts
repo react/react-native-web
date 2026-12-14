@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import UIManager from '../../exports/UIManager';
 import type { LayoutEvent, Nullable } from '../../types';
@@ -50,41 +50,50 @@ function getResizeObserver(): Nullable<ResizeObserver> {
   return resizeObserver;
 }
 
+function unobserveNode(
+  observer: Nullable<ResizeObserver>,
+  node: LayoutHandlerNode
+) {
+  observer?.unobserve(node);
+  node[DOM_LAYOUT_HANDLER_NAME] = undefined;
+}
+
 export default function useElementLayout(
   ref: { readonly current: Nullable<LayoutHandlerNode> },
-  elementType: string,
   onLayout: ((e: LayoutEvent) => void) | undefined
 ) {
   const observer = getResizeObserver();
+  const observedNodeRef = useRef<Nullable<LayoutHandlerNode>>(null);
 
+  // Runs after each commit, since a new host node does not change any
+  // dependency (for example when 'role' changes the tag name)
   useLayoutEffect(() => {
-    const node = ref.current;
+    const node = onLayout != null ? ref.current : null;
+    const observedNode = observedNodeRef.current;
 
-    if (
-      node != null &&
-      (onLayout != null || node[DOM_LAYOUT_HANDLER_NAME] != null)
-    ) {
+    if (node !== observedNode) {
+      if (observedNode != null) {
+        unobserveNode(observer, observedNode);
+      }
+      if (node != null) {
+        observer?.observe(node);
+      }
+      observedNodeRef.current = node;
+    }
+
+    if (node != null) {
       node[DOM_LAYOUT_HANDLER_NAME] = onLayout;
     }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [ref, elementType, onLayout]);
+  });
 
-  // Observing is done in a separate effect to avoid this effect running
-  // when 'onLayout' changes.
   useLayoutEffect(() => {
-    const node = ref.current;
+    return () => {
+      const observedNode = observedNodeRef.current;
 
-    if (
-      node != null &&
-      observer != null &&
-      typeof node[DOM_LAYOUT_HANDLER_NAME] === 'function'
-    ) {
-      observer.observe(node);
-
-      return () => {
-        observer.unobserve(node);
-      };
-    }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [ref, elementType, observer]);
+      if (observedNode != null) {
+        unobserveNode(observer, observedNode);
+        observedNodeRef.current = null;
+      }
+    };
+  }, [observer]);
 }

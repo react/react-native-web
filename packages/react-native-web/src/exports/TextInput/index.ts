@@ -437,7 +437,7 @@ const TextInput = (
 
   const component = multiline ? 'textarea' : 'input';
 
-  useElementLayout(hostRef, component, onLayout);
+  useElementLayout(hostRef, onLayout);
 
   useResponderEvents(hostRef, {
     onMoveShouldSetResponder,

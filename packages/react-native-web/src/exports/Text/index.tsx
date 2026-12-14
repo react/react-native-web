@@ -85,11 +85,10 @@ const Text = (
   const { direction: contextDirection } = useLocaleContext();
   const component = props.href != null ? 'a' : hasTextAncestor ? 'span' : 'div';
 
-  useElementLayout(hostRef, component, onLayout);
+  useElementLayout(hostRef, onLayout);
 
   useTextLayout(
     hostRef,
-    component,
     hasTextAncestor ? undefined : onTextLayout,
     numberOfLines
   );

@@ -275,11 +275,17 @@ describe('components/Text', () => {
       vi.stubGlobal(
         'ResizeObserver',
         class {
+          callback: (entries: Array<unknown>) => void;
           constructor(callback: (entries: Array<unknown>) => void) {
+            this.callback = callback;
             resizeCallbacks.push(callback);
           }
           observe() {}
-          disconnect() {}
+          disconnect() {
+            resizeCallbacks = resizeCallbacks.filter(
+              (callback) => callback !== this.callback
+            );
+          }
         }
       );
 
@@ -343,6 +349,37 @@ describe('components/Text', () => {
       ]);
     });
 
+    test('measures the new node when the host element is replaced', () => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ height: 40 })
+      );
+
+      const onTextLayout = vi.fn();
+      const ref = createRef<HostNode>();
+
+      const { rerender } = render(
+        <Text onTextLayout={onTextLayout} ref={ref}>
+          Hello world
+        </Text>
+      );
+
+      resize();
+
+      rerender(
+        <Text onTextLayout={onTextLayout} ref={ref} role="button">
+          Hello world
+        </Text>
+      );
+
+      expect(resizeCallbacks).toHaveLength(1);
+      resize();
+
+      const newNode = ref.current;
+      expect(newNode?.tagName).toBe('BUTTON');
+      expect(onTextLayout).toHaveBeenCalledTimes(2);
+      expect(onTextLayout.mock.lastCall?.[0].nativeEvent.target).toBe(newNode);
+    });
+
     test('is clipped to the box with numberOfLines={1}', () => {
       lineLength = Infinity;
       vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(75);
@@ -363,6 +400,61 @@ describe('components/Text', () => {
       expect(event.nativeEvent.lines).toEqual([
         expect.objectContaining({ text: 'Hello wo', x: 0, width: 75 })
       ]);
+    });
+
+    test('measures again when a "numberOfLines" change updates the lines', async () => {
+      vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(75);
+
+      const onTextLayout = vi.fn();
+
+      const { rerender } = render(
+        <Text numberOfLines={2} onTextLayout={onTextLayout}>
+          Hello world
+        </Text>
+      );
+
+      resize();
+
+      rerender(
+        <Text numberOfLines={1} onTextLayout={onTextLayout}>
+          Hello world
+        </Text>
+      );
+
+      // MutationObserver callbacks run in a microtask
+      await act(async () => {});
+
+      expect(onTextLayout).toHaveBeenCalledTimes(2);
+
+      const event = onTextLayout.mock.calls[1]?.[0];
+      assert(event != null);
+
+      expect(event.nativeEvent.lines).toEqual([
+        expect.objectContaining({ text: 'Hello ' })
+      ]);
+    });
+
+    test('is not called again when a "numberOfLines" change keeps the lines', async () => {
+      const onTextLayout = vi.fn();
+
+      const { rerender } = render(
+        <Text numberOfLines={3} onTextLayout={onTextLayout}>
+          Hello world
+        </Text>
+      );
+
+      resize();
+
+      rerender(
+        <Text numberOfLines={5} onTextLayout={onTextLayout}>
+          Hello world
+        </Text>
+      );
+
+      await act(async () => {});
+      resize();
+
+      expect(onTextLayout).toHaveBeenCalledOnce();
     });
 
     test('is called for the new element when "href" is set', () => {

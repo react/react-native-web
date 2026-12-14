@@ -8,6 +8,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
 import type { Nullable, TextLayoutEvent, TextLayoutLine } from '../../types';
+import useStable from '../useStable';
 
 type FontMetrics = {
   ascender: number;
@@ -181,75 +182,107 @@ export function measureTextLines(
   );
 }
 
-export default function useTextLayout(
-  ref: { readonly current: Nullable<HTMLElement> },
-  elementType: string,
-  onTextLayout: ((e: TextLayoutEvent) => void) | undefined,
-  numberOfLines: number | undefined
-) {
-  const onTextLayoutRef = useRef(onTextLayout);
-  const hasOnTextLayout = onTextLayout != null;
+type TextLayoutOptions = {
+  numberOfLines: number | undefined;
+  onTextLayout: ((e: TextLayoutEvent) => void) | undefined;
+};
 
-  useLayoutEffect(() => {
-    onTextLayoutRef.current = onTextLayout;
-  });
+function observeTextLayout(
+  node: HTMLElement,
+  options: TextLayoutOptions
+): () => void {
+  let previousLines = '';
 
-  useLayoutEffect(() => {
-    const node = ref.current;
-
-    if (
-      !hasOnTextLayout ||
-      node == null ||
-      typeof ResizeObserver === 'undefined'
-    ) {
+  const measure = () => {
+    if (node.getClientRects().length === 0) {
       return;
     }
 
-    let previousLines = '';
+    const { numberOfLines, onTextLayout } = options;
+    const lines = measureTextLines(node, numberOfLines);
+    const serializedLines = JSON.stringify(lines);
 
-    const measure = () => {
-      if (node.getClientRects().length === 0) {
-        return;
-      }
+    if (serializedLines !== previousLines) {
+      previousLines = serializedLines;
 
-      const lines = measureTextLines(node, numberOfLines);
-      const serializedLines = JSON.stringify(lines);
+      onTextLayout?.({
+        nativeEvent: { lines, target: node },
+        timeStamp: Date.now()
+      });
+    }
+  };
 
-      if (serializedLines !== previousLines) {
-        previousLines = serializedLines;
+  // Fonts that finish loading change the glyph widths and font metrics
+  const handleFontsLoadingDone = () => {
+    fontMetricsCache.clear();
+    measure();
+  };
 
-        onTextLayoutRef.current?.({
-          nativeEvent: { lines, target: node },
-          timeStamp: Date.now()
-        });
-      }
-    };
+  const resizeObserver = new ResizeObserver(measure);
+  const mutationObserver = new MutationObserver(measure);
 
-    // Fonts that finish loading change the glyph widths and font metrics
-    const handleFontsLoadingDone = () => {
-      fontMetricsCache.clear();
-      measure();
-    };
+  resizeObserver.observe(node);
+  mutationObserver.observe(node, {
+    attributeFilter: ['class', 'dir', 'lang', 'style'],
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
 
-    const resizeObserver = new ResizeObserver(measure);
-    const mutationObserver = new MutationObserver(measure);
+  const fonts: FontFaceSet | undefined = document.fonts;
+  fonts?.addEventListener('loadingdone', handleFontsLoadingDone);
 
-    resizeObserver.observe(node);
-    mutationObserver.observe(node, {
-      attributeFilter: ['class', 'dir', 'lang', 'style'],
-      childList: true,
-      characterData: true,
-      subtree: true
-    });
+  return () => {
+    resizeObserver.disconnect();
+    mutationObserver.disconnect();
+    fonts?.removeEventListener('loadingdone', handleFontsLoadingDone);
+  };
+}
 
-    const fonts: FontFaceSet | undefined = document.fonts;
-    fonts?.addEventListener('loadingdone', handleFontsLoadingDone);
+type TextLayoutObservation = {
+  disconnect: () => void;
+  node: HTMLElement;
+};
 
+export default function useTextLayout(
+  ref: { readonly current: Nullable<HTMLElement> },
+  onTextLayout: ((e: TextLayoutEvent) => void) | undefined,
+  numberOfLines: number | undefined
+) {
+  const options = useStable<TextLayoutOptions>(() => ({
+    numberOfLines,
+    onTextLayout
+  }));
+
+  const observationRef = useRef<Nullable<TextLayoutObservation>>(null);
+
+  // Runs after each commit, since a new host node does not change any
+  // dependency (for example when 'role' changes the tag name)
+  useLayoutEffect(() => {
+    options.numberOfLines = numberOfLines;
+    options.onTextLayout = onTextLayout;
+
+    const node =
+      onTextLayout != null && typeof ResizeObserver !== 'undefined'
+        ? ref.current
+        : null;
+
+    const observation = observationRef.current;
+
+    if ((observation?.node ?? null) !== node) {
+      observation?.disconnect();
+
+      observationRef.current =
+        node != null
+          ? { disconnect: observeTextLayout(node, options), node }
+          : null;
+    }
+  });
+
+  useLayoutEffect(() => {
     return () => {
-      resizeObserver.disconnect();
-      mutationObserver.disconnect();
-      fonts?.removeEventListener('loadingdone', handleFontsLoadingDone);
+      observationRef.current?.disconnect();
+      observationRef.current = null;
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [ref, elementType, numberOfLines, hasOnTextLayout]);
+  }, []);
 }

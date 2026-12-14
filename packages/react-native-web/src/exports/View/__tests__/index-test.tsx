@@ -13,6 +13,21 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import View from '../';
 import type { HostNode } from '../../../types';
 
+// useElementLayout creates its observer once, the first time a component with
+// 'onLayout' renders, so the stub must be set before any test renders one
+const resizeObserver = vi.hoisted(() => {
+  const observe = vi.fn<(node: Element) => void>();
+  const unobserve = vi.fn<(node: Element) => void>();
+
+  window.ResizeObserver = class {
+    observe = observe;
+    unobserve = unobserve;
+    disconnect() {}
+  };
+
+  return { observe, unobserve };
+});
+
 describe('components/View', () => {
   test('default', () => {
     const { container } = render(<View />);
@@ -251,6 +266,23 @@ describe('components/View', () => {
       expect(node?.measureLayout).toBeTypeOf('function');
       expect(node?.measureInWindow).toBeTypeOf('function');
       expect(node?.setNativeProps).toBeTypeOf('function');
+    });
+  });
+
+  describe('prop "onLayout"', () => {
+    test('observes the new node when the host element is replaced', () => {
+      const ref = createRef<HostNode & { __reactLayoutHandler?: unknown }>();
+      const onLayout = vi.fn();
+      const { rerender } = render(<View onLayout={onLayout} ref={ref} />);
+      const node = ref.current;
+
+      rerender(<View onLayout={onLayout} ref={ref} role="button" />);
+      const newNode = ref.current;
+      expect(newNode).not.toBe(node);
+      expect(node?.__reactLayoutHandler).toBeUndefined();
+      expect(newNode?.__reactLayoutHandler).toBe(onLayout);
+      expect(resizeObserver.unobserve).toHaveBeenCalledWith(node);
+      expect(resizeObserver.observe).toHaveBeenCalledWith(newNode);
     });
   });
 

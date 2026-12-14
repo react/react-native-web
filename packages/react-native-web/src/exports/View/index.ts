@@ -84,7 +84,7 @@ const View = (
 
   const component = props.href != null ? 'a' : 'div';
 
-  useElementLayout(hostRef, component, onLayout);
+  useElementLayout(hostRef, onLayout);
 
   useResponderEvents(hostRef, {
     onMoveShouldSetResponder,
