@@ -8,9 +8,10 @@
 import { render } from '@testing-library/react';
 import { domEvent } from 'dom-event-testing-library';
 import { createRef } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import View from '../';
+import { terminateResponder } from '../../../modules/useResponderEvents/ResponderSystem';
 import type { HostNode } from '../../../types';
 
 describe('components/View', () => {
@@ -251,6 +252,71 @@ describe('components/View', () => {
       expect(node?.measureLayout).toBeTypeOf('function');
       expect(node?.measureInWindow).toBeTypeOf('function');
       expect(node?.setNativeProps).toBeTypeOf('function');
+    });
+  });
+
+  describe('prop "onLayout"', () => {
+    test('observes the node only while it is set', async () => {
+      const observeSpy = vi.fn();
+      const unobserveSpy = vi.fn();
+
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe = observeSpy;
+          unobserve = unobserveSpy;
+          disconnect() {}
+        }
+      );
+
+      // useElementLayout creates one observer per module instance, so load a
+      // new instance that creates it with the stub
+      vi.resetModules();
+      const { default: FreshView } = await import('../');
+
+      const ref = createRef<HostNode & { __reactLayoutHandler?: unknown }>();
+      const onLayout = vi.fn();
+      const { rerender } = render(<FreshView ref={ref} />);
+      const node = ref.current;
+
+      rerender(<FreshView onLayout={onLayout} ref={ref} />);
+      expect(ref.current).toBe(node);
+      expect(node?.__reactLayoutHandler).toBe(onLayout);
+      expect(observeSpy).toHaveBeenCalledWith(node);
+
+      rerender(<FreshView ref={ref} />);
+      expect(ref.current).toBe(node);
+      expect(node?.__reactLayoutHandler).toBeUndefined();
+      expect(unobserveSpy).toHaveBeenCalledWith(node);
+    });
+  });
+
+  describe('responder props', () => {
+    afterEach(() => {
+      terminateResponder();
+    });
+
+    test('work when added after the first render, and stop when removed', () => {
+      const ref = createRef<HostNode>();
+      const onResponderGrant = vi.fn();
+      const { rerender } = render(<View ref={ref} />);
+      const node = ref.current;
+
+      rerender(
+        <View
+          onResponderGrant={onResponderGrant}
+          onStartShouldSetResponder={() => true}
+          ref={ref}
+        />
+      );
+      expect(ref.current).toBe(node);
+      domEvent.press(node, { pointerType: 'touch' });
+      expect(onResponderGrant).toHaveBeenCalledOnce();
+
+      rerender(<View onResponderGrant={onResponderGrant} ref={ref} />);
+      expect(ref.current).toBe(node);
+      domEvent.press(node, { pointerType: 'touch' });
+      expect(onResponderGrant).toHaveBeenCalledOnce();
     });
   });
 

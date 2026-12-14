@@ -459,7 +459,7 @@ class ScrollView extends Component<ScrollViewProps> {
   _setScrollNodeRef = (node: ScrollViewNode | null) => {
     this._scrollNodeRef = node;
     // ScrollView needs to add more methods to the hostNode in addition to those
-    // added by `setPlatformMethods`. This is temporarily until an API like
+    // added by `setupHostNode`. This is temporarily until an API like
     // `ScrollView.scrollTo(hostNode, { x, y })` is added to React Native.
     if (node != null) {
       node.getScrollResponder = this.getScrollResponder;

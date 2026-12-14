@@ -19,12 +19,16 @@ import {
 
 import * as forwardedProps from '../../modules/forwardedProps';
 import pick from '../../modules/pick';
-import setPlatformMethods from '../../modules/setPlatformMethods';
-import useElementLayout from '../../modules/useElementLayout';
+import setupHostNode from '../../modules/setupHostNode';
+import { ElementLayout } from '../../modules/useElementLayout';
 import { getLocaleDirection, useLocaleContext } from '../../modules/useLocale';
 import useMergeRefs from '../../modules/useMergeRefs';
-import useResponderEvents from '../../modules/useResponderEvents';
-import useTextLayout from '../../modules/useTextLayout';
+import {
+  ResponderEvents,
+  requiresResponderSystem
+} from '../../modules/useResponderEvents';
+import type { ResponderConfig } from '../../modules/useResponderEvents/ResponderSystem';
+import { TextLayout } from '../../modules/useTextLayout';
 import type { PlatformMethods } from '../../types';
 import createElement from '../createElement';
 import StyleSheet from '../StyleSheet';
@@ -85,16 +89,7 @@ const Text = (
   const { direction: contextDirection } = useLocaleContext();
   const component = props.href != null ? 'a' : hasTextAncestor ? 'span' : 'div';
 
-  useElementLayout(hostRef, component, onLayout);
-
-  useTextLayout(
-    hostRef,
-    component,
-    hasTextAncestor ? undefined : onTextLayout,
-    numberOfLines
-  );
-
-  useResponderEvents(hostRef, {
+  const responderConfig: ResponderConfig = {
     onMoveShouldSetResponder,
     onMoveShouldSetResponderCapture,
     onResponderEnd,
@@ -111,7 +106,7 @@ const Text = (
     onSelectionChangeShouldSetResponderCapture,
     onStartShouldSetResponder,
     onStartShouldSetResponderCapture
-  });
+  };
 
   const handleClick = useCallback(
     (e: MouseEvent<HTMLElement>) => {
@@ -180,7 +175,7 @@ const Text = (
     }
   }
 
-  const setRef = useMergeRefs(hostRef, setPlatformMethods, ref);
+  const setRef = useMergeRefs(hostRef, setupHostNode, ref);
 
   supportedProps.ref = setRef;
 
@@ -188,12 +183,47 @@ const Text = (
     writingDirection
   });
 
-  return hasTextAncestor ? (
+  const host = hasTextAncestor ? (
     element
   ) : (
     <TextAncestorContext.Provider value={true}>
       {element}
     </TextAncestorContext.Provider>
+  );
+
+  const hasLayout = onLayout != null;
+  const hasTextLayout = !hasTextAncestor && onTextLayout != null;
+  const hasResponder = requiresResponderSystem(responderConfig);
+
+  if (!hasLayout && !hasTextLayout && !hasResponder) {
+    return host;
+  }
+
+  return (
+    <>
+      {host}
+
+      {hasLayout && (
+        <ElementLayout
+          elementType={component}
+          hostRef={hostRef}
+          onLayout={onLayout}
+        />
+      )}
+
+      {hasTextLayout && (
+        <TextLayout
+          elementType={component}
+          hostRef={hostRef}
+          numberOfLines={numberOfLines}
+          onTextLayout={onTextLayout}
+        />
+      )}
+
+      {hasResponder && (
+        <ResponderEvents config={responderConfig} hostRef={hostRef} />
+      )}
+    </>
   );
 };
 

@@ -343,6 +343,20 @@ describe('components/Text', () => {
       ]);
     });
 
+    test('is called when added after the first render', () => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ height: 40 })
+      );
+
+      const onTextLayout = vi.fn();
+      const { rerender } = render(<Text>Hello world</Text>);
+
+      rerender(<Text onTextLayout={onTextLayout}>Hello world</Text>);
+      resize();
+
+      expect(onTextLayout).toHaveBeenCalledOnce();
+    });
+
     test('is clipped to the box with numberOfLines={1}', () => {
       lineLength = Infinity;
       vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(75);

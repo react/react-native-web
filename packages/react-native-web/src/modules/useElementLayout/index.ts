@@ -56,6 +56,7 @@ export default function useElementLayout(
   onLayout: ((e: LayoutEvent) => void) | undefined
 ) {
   const observer = getResizeObserver();
+  const hasOnLayout = onLayout != null;
 
   useLayoutEffect(() => {
     const node = ref.current;
@@ -69,8 +70,8 @@ export default function useElementLayout(
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [ref, elementType, onLayout]);
 
-  // Observing is done in a separate effect to avoid this effect running
-  // when 'onLayout' changes.
+  // Observing is done in a separate effect, so that it runs again when
+  // 'onLayout' is added or removed, but not each time the function changes.
   useLayoutEffect(() => {
     const node = ref.current;
 
@@ -83,8 +84,22 @@ export default function useElementLayout(
 
       return () => {
         observer.unobserve(node);
+        node[DOM_LAYOUT_HANDLER_NAME] = undefined;
       };
     }
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [ref, elementType, observer]);
+  }, [ref, elementType, hasOnLayout, observer]);
+}
+
+/**
+ * View and Text render this after their host element, only when `onLayout` is
+ * set, so the ref is attached when the layout effects run.
+ */
+export function ElementLayout(props: {
+  elementType: string;
+  hostRef: { readonly current: Nullable<LayoutHandlerNode> };
+  onLayout: (e: LayoutEvent) => void;
+}): null {
+  useElementLayout(props.hostRef, props.elementType, props.onLayout);
+  return null;
 }

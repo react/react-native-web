@@ -12,11 +12,15 @@ import { type ReactNode, type Ref, Children, useContext, useRef } from 'react';
 
 import * as forwardedProps from '../../modules/forwardedProps';
 import pick from '../../modules/pick';
-import setPlatformMethods from '../../modules/setPlatformMethods';
-import useElementLayout from '../../modules/useElementLayout';
+import setupHostNode from '../../modules/setupHostNode';
+import { ElementLayout } from '../../modules/useElementLayout';
 import { getLocaleDirection, useLocaleContext } from '../../modules/useLocale';
 import useMergeRefs from '../../modules/useMergeRefs';
-import useResponderEvents from '../../modules/useResponderEvents';
+import {
+  ResponderEvents,
+  requiresResponderSystem
+} from '../../modules/useResponderEvents';
+import type { ResponderConfig } from '../../modules/useResponderEvents/ResponderSystem';
 import type { PlatformMethods } from '../../types';
 import createElement from '../createElement';
 import StyleSheet from '../StyleSheet';
@@ -84,9 +88,7 @@ const View = (
 
   const component = props.href != null ? 'a' : 'div';
 
-  useElementLayout(hostRef, component, onLayout);
-
-  useResponderEvents(hostRef, {
+  const responderConfig: ResponderConfig = {
     onMoveShouldSetResponder,
     onMoveShouldSetResponderCapture,
     onResponderEnd,
@@ -103,7 +105,7 @@ const View = (
     onSelectionChangeShouldSetResponderCapture,
     onStartShouldSetResponder,
     onStartShouldSetResponderCapture
-  });
+  };
 
   const langDirection =
     props.lang != null ? getLocaleDirection(props.lang) : null;
@@ -143,11 +145,38 @@ const View = (
     }
   }
 
-  const setRef = useMergeRefs(hostRef, setPlatformMethods, ref);
+  const setRef = useMergeRefs(hostRef, setupHostNode, ref);
 
   supportedProps.ref = setRef;
 
-  return createElement(component, supportedProps, { writingDirection });
+  const element = createElement(component, supportedProps, {
+    writingDirection
+  });
+
+  const hasLayout = onLayout != null;
+  const hasResponder = requiresResponderSystem(responderConfig);
+
+  if (!hasLayout && !hasResponder) {
+    return element;
+  }
+
+  return (
+    <>
+      {element}
+
+      {hasLayout && (
+        <ElementLayout
+          elementType={component}
+          hostRef={hostRef}
+          onLayout={onLayout}
+        />
+      )}
+
+      {hasResponder && (
+        <ResponderEvents config={responderConfig} hostRef={hostRef} />
+      )}
+    </>
+  );
 };
 
 View.displayName = 'View';

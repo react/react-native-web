@@ -253,3 +253,23 @@ export default function useTextLayout(
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [ref, elementType, numberOfLines, hasOnTextLayout]);
 }
+
+/**
+ * Text renders this after its host element, only when `onTextLayout` is set,
+ * so the ref is attached when the layout effects run.
+ */
+export function TextLayout(props: {
+  elementType: string;
+  hostRef: { readonly current: Nullable<HTMLElement> };
+  numberOfLines: number | undefined;
+  onTextLayout: (e: TextLayoutEvent) => void;
+}): null {
+  useTextLayout(
+    props.hostRef,
+    props.elementType,
+    props.onTextLayout,
+    props.numberOfLines
+  );
+
+  return null;
+}

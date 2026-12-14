@@ -87,7 +87,7 @@ export type MeasureInWindowOnSuccessCallback = (
   height: number
 ) => void;
 
-// Mixin to HTMLElement that represents additions from `setPlatformMethods`
+// Mixin to HTMLElement that represents additions from `setupHostNode`
 export interface PlatformMethods {
   blur: () => void;
   focus: () => void;
@@ -101,5 +101,5 @@ export interface PlatformMethods {
   setNativeProps: (props: { [key: string]: unknown }) => void;
 }
 
-// Host element with the methods added by `setPlatformMethods`
+// Host element with the methods added by `setupHostNode`
 export type HostNode = HTMLElement & PlatformMethods;

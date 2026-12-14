@@ -31,6 +31,19 @@ function useStable<T>(getInitialValue: () => T): T {
   return ref.current;
 }
 
+export function requiresResponderSystem(config: ResponderConfig): boolean {
+  return (
+    config.onMoveShouldSetResponder != null ||
+    config.onMoveShouldSetResponderCapture != null ||
+    config.onScrollShouldSetResponder != null ||
+    config.onScrollShouldSetResponderCapture != null ||
+    config.onSelectionChangeShouldSetResponder != null ||
+    config.onSelectionChangeShouldSetResponderCapture != null ||
+    config.onStartShouldSetResponder != null ||
+    config.onStartShouldSetResponderCapture != null
+  );
+}
+
 export default function useResponderEvents(
   hostRef: { readonly current: Nullable<ResponderNode> },
   config: ResponderConfig = emptyObject
@@ -48,28 +61,7 @@ export default function useResponderEvents(
     };
   }, [id]);
 
-  const {
-    onMoveShouldSetResponder,
-    onMoveShouldSetResponderCapture,
-    onScrollShouldSetResponder,
-    onScrollShouldSetResponderCapture,
-    onSelectionChangeShouldSetResponder,
-    onSelectionChangeShouldSetResponderCapture,
-    onStartShouldSetResponder,
-    onStartShouldSetResponderCapture
-  } = config;
-
-  const requiresResponderSystem =
-    onMoveShouldSetResponder != null ||
-    onMoveShouldSetResponderCapture != null ||
-    onScrollShouldSetResponder != null ||
-    onScrollShouldSetResponderCapture != null ||
-    onSelectionChangeShouldSetResponder != null ||
-    onSelectionChangeShouldSetResponderCapture != null ||
-    onStartShouldSetResponder != null ||
-    onStartShouldSetResponderCapture != null;
-
-  const responderConfig = requiresResponderSystem ? config : null;
+  const responderConfig = requiresResponderSystem(config) ? config : null;
 
   // Register and unregister with the Responder System as necessary
   useEffect(() => {
@@ -88,4 +80,16 @@ export default function useResponderEvents(
     isResponder: hostRef.current === ResponderSystem.getResponderNode()
   });
   useDebugValue(config);
+}
+
+/**
+ * View and Text render this after their host element, only when they have
+ * responder props.
+ */
+export function ResponderEvents(props: {
+  config: ResponderConfig;
+  hostRef: { readonly current: Nullable<ResponderNode> };
+}): null {
+  useResponderEvents(props.hostRef, props.config);
+  return null;
 }
