@@ -92,8 +92,8 @@ export default function useElementLayout(
 }
 
 /**
- * View and Text render this after their host element, only when `onLayout` is
- * set, so the ref is attached when the layout effects run.
+ * View, Text and TextInput render this after their host element, only when
+ * `onLayout` is set, so the ref is attached when the layout effects run.
  */
 export function ElementLayout(props: {
   elementType: string;

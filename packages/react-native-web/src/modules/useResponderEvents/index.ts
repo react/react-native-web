@@ -83,8 +83,8 @@ export default function useResponderEvents(
 }
 
 /**
- * View and Text render this after their host element, only when they have
- * responder props.
+ * View, Text and TextInput render this after their host element, only when
+ * they have responder props.
  */
 export function ResponderEvents(props: {
   config: ResponderConfig;
