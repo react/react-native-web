@@ -13,8 +13,8 @@ import * as ResponderSystem from '../useResponderEvents/ResponderSystem';
  * Ref callback for host elements. Adds non-standard methods until React Native
  * has an API like `ReactNative.measure(hostRef, callback)`.
  *
- * Also attaches the Responder System's global listeners, since
- * `useResponderEvents` only runs when there are responder props.
+ * Also attaches the Responder System's global listeners, since View, Text and
+ * TextInput only render `ResponderEvents` when they have responder props.
  */
 export default function setupHostNode(
   hostNode: Nullable<HTMLElement & PlatformMethods>
