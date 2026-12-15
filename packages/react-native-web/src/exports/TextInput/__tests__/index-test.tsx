@@ -15,6 +15,19 @@ import { terminateResponder } from '../../../modules/useResponderEvents/Responde
 import type { PlatformMethods } from '../../../types';
 import View from '../../View';
 
+const resizeObserver = vi.hoisted(() => {
+  const observe = vi.fn<(node: Element) => void>();
+  const unobserve = vi.fn<(node: Element) => void>();
+
+  window.ResizeObserver = class {
+    observe = observe;
+    unobserve = unobserve;
+    disconnect() {}
+  };
+
+  return { observe, unobserve };
+});
+
 type TextInputNode = HTMLElement &
   PlatformMethods & {
     clear?: () => void;
@@ -348,41 +361,24 @@ describe('components/TextInput', () => {
   });
 
   describe('prop "onLayout"', () => {
-    test('observes the node only while it is set', async () => {
-      const observeSpy = vi.fn();
-      const unobserveSpy = vi.fn();
-
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          observe = observeSpy;
-          unobserve = unobserveSpy;
-          disconnect() {}
-        }
-      );
-
-      // useElementLayout creates one observer per module instance, so load a
-      // new instance that creates it with the stub
-      vi.resetModules();
-      const { default: FreshTextInput } = await import('..');
-
+    test('observes the node only while it is set', () => {
       const ref = createRef<
         TextInputNode & { __reactLayoutHandler?: unknown }
       >();
 
       const onLayout = vi.fn();
-      const { rerender } = render(<FreshTextInput ref={ref} />);
+      const { rerender } = render(<TextInput ref={ref} />);
       const node = ref.current;
 
-      rerender(<FreshTextInput onLayout={onLayout} ref={ref} />);
+      rerender(<TextInput onLayout={onLayout} ref={ref} />);
       expect(ref.current).toBe(node);
       expect(node?.__reactLayoutHandler).toBe(onLayout);
-      expect(observeSpy).toHaveBeenCalledWith(node);
+      expect(resizeObserver.observe).toHaveBeenCalledWith(node);
 
-      rerender(<FreshTextInput ref={ref} />);
+      rerender(<TextInput ref={ref} />);
       expect(ref.current).toBe(node);
       expect(node?.__reactLayoutHandler).toBeUndefined();
-      expect(unobserveSpy).toHaveBeenCalledWith(node);
+      expect(resizeObserver.unobserve).toHaveBeenCalledWith(node);
     });
   });
 
