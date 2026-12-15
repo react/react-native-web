@@ -82,10 +82,6 @@ export default function useResponderEvents(
   useDebugValue(config);
 }
 
-/**
- * View, Text and TextInput render this after their host element, only when
- * they have responder props.
- */
 export function ResponderEvents(props: {
   config: ResponderConfig;
   hostRef: { readonly current: Nullable<ResponderNode> };

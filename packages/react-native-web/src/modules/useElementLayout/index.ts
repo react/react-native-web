@@ -98,10 +98,6 @@ export default function useElementLayout(
   }, [observer]);
 }
 
-/**
- * View, Text and TextInput render this after their host element, only when
- * `onLayout` is set, so the ref is attached when the layout effects run.
- */
 export function ElementLayout(props: {
   hostRef: { readonly current: Nullable<LayoutHandlerNode> };
   onLayout: (e: LayoutEvent) => void;

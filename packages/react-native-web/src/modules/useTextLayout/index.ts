@@ -263,16 +263,14 @@ export default function useTextLayout(
 
     const observation = observationRef.current;
 
-    if (observation?.node === node) {
-      return;
+    if (observation?.node !== node) {
+      observation?.disconnect();
+
+      observationRef.current =
+        node != null
+          ? { disconnect: observeTextLayout(node, optionsRef), node }
+          : null;
     }
-
-    observation?.disconnect();
-
-    observationRef.current =
-      node != null
-        ? { disconnect: observeTextLayout(node, optionsRef), node }
-        : null;
   });
 
   useLayoutEffect(() => {
@@ -283,10 +281,6 @@ export default function useTextLayout(
   }, []);
 }
 
-/**
- * Text renders this after its host element, only when `onTextLayout` is set,
- * so the ref is attached when the layout effects run.
- */
 export function TextLayout(props: {
   hostRef: { readonly current: Nullable<HTMLElement> };
   numberOfLines: number | undefined;
