@@ -275,11 +275,17 @@ describe('components/Text', () => {
       vi.stubGlobal(
         'ResizeObserver',
         class {
+          callback: (entries: Array<unknown>) => void;
           constructor(callback: (entries: Array<unknown>) => void) {
+            this.callback = callback;
             resizeCallbacks.push(callback);
           }
           observe() {}
-          disconnect() {}
+          disconnect() {
+            resizeCallbacks = resizeCallbacks.filter(
+              (callback) => callback !== this.callback
+            );
+          }
         }
       );
 
@@ -365,6 +371,7 @@ describe('components/Text', () => {
         </Text>
       );
 
+      expect(resizeCallbacks).toHaveLength(1);
       resize();
 
       const newNode = ref.current;

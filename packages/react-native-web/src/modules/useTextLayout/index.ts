@@ -8,6 +8,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
 import type { Nullable, TextLayoutEvent, TextLayoutLine } from '../../types';
+import useStable from '../useStable';
 
 type FontMetrics = {
   ascender: number;
@@ -188,7 +189,7 @@ type TextLayoutOptions = {
 
 function observeTextLayout(
   node: HTMLElement,
-  optionsRef: { readonly current: TextLayoutOptions }
+  options: TextLayoutOptions
 ): () => void {
   let previousLines = '';
 
@@ -197,7 +198,7 @@ function observeTextLayout(
       return;
     }
 
-    const { numberOfLines, onTextLayout } = optionsRef.current;
+    const { numberOfLines, onTextLayout } = options;
     const lines = measureTextLines(node, numberOfLines);
     const serializedLines = JSON.stringify(lines);
 
@@ -248,13 +249,18 @@ export default function useTextLayout(
   onTextLayout: ((e: TextLayoutEvent) => void) | undefined,
   numberOfLines: number | undefined
 ) {
-  const optionsRef = useRef<TextLayoutOptions>({ numberOfLines, onTextLayout });
+  const options = useStable<TextLayoutOptions>(() => ({
+    numberOfLines,
+    onTextLayout
+  }));
+
   const observationRef = useRef<Nullable<TextLayoutObservation>>(null);
 
   // Runs after each commit, since a new host node does not change any
   // dependency (for example when 'role' changes the tag name)
   useLayoutEffect(() => {
-    optionsRef.current = { numberOfLines, onTextLayout };
+    options.numberOfLines = numberOfLines;
+    options.onTextLayout = onTextLayout;
 
     const node =
       onTextLayout != null && typeof ResizeObserver !== 'undefined'
@@ -263,12 +269,12 @@ export default function useTextLayout(
 
     const observation = observationRef.current;
 
-    if (observation?.node !== node) {
+    if ((observation?.node ?? null) !== node) {
       observation?.disconnect();
 
       observationRef.current =
         node != null
-          ? { disconnect: observeTextLayout(node, optionsRef), node }
+          ? { disconnect: observeTextLayout(node, options), node }
           : null;
     }
   });
