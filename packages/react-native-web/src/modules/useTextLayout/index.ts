@@ -280,12 +280,3 @@ export default function useTextLayout(
     };
   }, []);
 }
-
-export function TextLayout(props: {
-  hostRef: { readonly current: Nullable<HTMLElement> };
-  numberOfLines: number | undefined;
-  onTextLayout: (e: TextLayoutEvent) => void;
-}): null {
-  useTextLayout(props.hostRef, props.onTextLayout, props.numberOfLines);
-  return null;
-}

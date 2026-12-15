@@ -11,15 +11,12 @@
 import { type ReactNode, type Ref, Children, useContext, useRef } from 'react';
 
 import * as forwardedProps from '../../modules/forwardedProps';
+import HostNodeEffects from '../../modules/HostNodeEffects';
 import pick from '../../modules/pick';
 import setupHostNode from '../../modules/setupHostNode';
-import { ElementLayout } from '../../modules/useElementLayout';
 import { getLocaleDirection, useLocaleContext } from '../../modules/useLocale';
 import useMergeRefs from '../../modules/useMergeRefs';
-import {
-  ResponderEvents,
-  requiresResponderSystem
-} from '../../modules/useResponderEvents';
+import { requiresResponderSystem } from '../../modules/useResponderEvents';
 import type { ResponderConfig } from '../../modules/useResponderEvents/ResponderSystem';
 import type { PlatformMethods } from '../../types';
 import createElement from '../createElement';
@@ -153,18 +150,15 @@ const View = (
     writingDirection
   });
 
-  const hasResponder = requiresResponderSystem(responderConfig);
-  const hasLayout = onLayout != null;
-
-  return hasResponder || hasLayout ? (
+  return onLayout != null || requiresResponderSystem(responderConfig) ? (
     <>
       {element}
 
-      {hasResponder && (
-        <ResponderEvents config={responderConfig} hostRef={hostRef} />
-      )}
-
-      {hasLayout && <ElementLayout hostRef={hostRef} onLayout={onLayout} />}
+      <HostNodeEffects
+        hostRef={hostRef}
+        onLayout={onLayout}
+        responderConfig={responderConfig}
+      />
     </>
   ) : (
     element

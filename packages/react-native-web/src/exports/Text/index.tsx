@@ -18,17 +18,13 @@ import {
 } from 'react';
 
 import * as forwardedProps from '../../modules/forwardedProps';
+import HostNodeEffects from '../../modules/HostNodeEffects';
 import pick from '../../modules/pick';
 import setupHostNode from '../../modules/setupHostNode';
-import { ElementLayout } from '../../modules/useElementLayout';
 import { getLocaleDirection, useLocaleContext } from '../../modules/useLocale';
 import useMergeRefs from '../../modules/useMergeRefs';
-import {
-  ResponderEvents,
-  requiresResponderSystem
-} from '../../modules/useResponderEvents';
+import { requiresResponderSystem } from '../../modules/useResponderEvents';
 import type { ResponderConfig } from '../../modules/useResponderEvents/ResponderSystem';
-import { TextLayout } from '../../modules/useTextLayout';
 import type { PlatformMethods } from '../../types';
 import createElement from '../createElement';
 import StyleSheet from '../StyleSheet';
@@ -191,27 +187,21 @@ const Text = (
     </TextAncestorContext.Provider>
   );
 
-  const hasResponder = requiresResponderSystem(responderConfig);
-  const hasLayout = onLayout != null;
-  const hasTextLayout = !hasTextAncestor && onTextLayout != null;
+  const textLayoutHandler = hasTextAncestor ? undefined : onTextLayout;
 
-  return hasResponder || hasLayout || hasTextLayout ? (
+  return onLayout != null ||
+    textLayoutHandler != null ||
+    requiresResponderSystem(responderConfig) ? (
     <>
       {host}
 
-      {hasResponder && (
-        <ResponderEvents config={responderConfig} hostRef={hostRef} />
-      )}
-
-      {hasLayout && <ElementLayout hostRef={hostRef} onLayout={onLayout} />}
-
-      {hasTextLayout && (
-        <TextLayout
-          hostRef={hostRef}
-          numberOfLines={numberOfLines}
-          onTextLayout={onTextLayout}
-        />
-      )}
+      <HostNodeEffects
+        hostRef={hostRef}
+        numberOfLines={numberOfLines}
+        onLayout={onLayout}
+        onTextLayout={textLayoutHandler}
+        responderConfig={responderConfig}
+      />
     </>
   ) : (
     host

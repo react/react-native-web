@@ -81,11 +81,3 @@ export default function useResponderEvents(
   });
   useDebugValue(config);
 }
-
-export function ResponderEvents(props: {
-  config: ResponderConfig;
-  hostRef: { readonly current: Nullable<ResponderNode> };
-}): null {
-  useResponderEvents(props.hostRef, props.config);
-  return null;
-}

@@ -97,11 +97,3 @@ export default function useElementLayout(
     };
   }, [observer]);
 }
-
-export function ElementLayout(props: {
-  hostRef: { readonly current: Nullable<LayoutHandlerNode> };
-  onLayout: (e: LayoutEvent) => void;
-}): null {
-  useElementLayout(props.hostRef, props.onLayout);
-  return null;
-}
