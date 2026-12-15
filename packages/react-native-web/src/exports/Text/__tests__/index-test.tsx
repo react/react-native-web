@@ -343,20 +343,6 @@ describe('components/Text', () => {
       ]);
     });
 
-    test('is called when added after the first render', () => {
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-        DOMRect.fromRect({ height: 40 })
-      );
-
-      const onTextLayout = vi.fn();
-      const { rerender } = render(<Text>Hello world</Text>);
-
-      rerender(<Text onTextLayout={onTextLayout}>Hello world</Text>);
-      resize();
-
-      expect(onTextLayout).toHaveBeenCalledOnce();
-    });
-
     test('measures the new node when the host element is replaced', () => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ height: 40 })

@@ -18,13 +18,13 @@ import {
 } from 'react';
 
 import * as forwardedProps from '../../modules/forwardedProps';
-import HostNodeEffects from '../../modules/HostNodeEffects';
 import pick from '../../modules/pick';
-import setupHostNode from '../../modules/setupHostNode';
+import setPlatformMethods from '../../modules/setPlatformMethods';
+import useElementLayout from '../../modules/useElementLayout';
 import { getLocaleDirection, useLocaleContext } from '../../modules/useLocale';
 import useMergeRefs from '../../modules/useMergeRefs';
-import { requiresResponderSystem } from '../../modules/useResponderEvents';
-import type { ResponderConfig } from '../../modules/useResponderEvents/ResponderSystem';
+import useResponderEvents from '../../modules/useResponderEvents';
+import useTextLayout from '../../modules/useTextLayout';
 import type { PlatformMethods } from '../../types';
 import createElement from '../createElement';
 import StyleSheet from '../StyleSheet';
@@ -85,7 +85,15 @@ const Text = (
   const { direction: contextDirection } = useLocaleContext();
   const component = props.href != null ? 'a' : hasTextAncestor ? 'span' : 'div';
 
-  const responderConfig: ResponderConfig = {
+  useElementLayout(hostRef, onLayout);
+
+  useTextLayout(
+    hostRef,
+    hasTextAncestor ? undefined : onTextLayout,
+    numberOfLines
+  );
+
+  useResponderEvents(hostRef, {
     onMoveShouldSetResponder,
     onMoveShouldSetResponderCapture,
     onResponderEnd,
@@ -102,7 +110,7 @@ const Text = (
     onSelectionChangeShouldSetResponderCapture,
     onStartShouldSetResponder,
     onStartShouldSetResponderCapture
-  };
+  });
 
   const handleClick = useCallback(
     (e: MouseEvent<HTMLElement>) => {
@@ -171,7 +179,7 @@ const Text = (
     }
   }
 
-  const setRef = useMergeRefs(hostRef, setupHostNode, ref);
+  const setRef = useMergeRefs(hostRef, setPlatformMethods, ref);
 
   supportedProps.ref = setRef;
 
@@ -179,32 +187,12 @@ const Text = (
     writingDirection
   });
 
-  const host = hasTextAncestor ? (
+  return hasTextAncestor ? (
     element
   ) : (
     <TextAncestorContext.Provider value={true}>
       {element}
     </TextAncestorContext.Provider>
-  );
-
-  const textLayoutHandler = hasTextAncestor ? undefined : onTextLayout;
-
-  return onLayout != null ||
-    textLayoutHandler != null ||
-    requiresResponderSystem(responderConfig) ? (
-    <>
-      {host}
-
-      <HostNodeEffects
-        hostRef={hostRef}
-        numberOfLines={numberOfLines}
-        onLayout={onLayout}
-        onTextLayout={textLayoutHandler}
-        responderConfig={responderConfig}
-      />
-    </>
-  ) : (
-    host
   );
 };
 

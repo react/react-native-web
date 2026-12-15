@@ -8,25 +8,11 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { domEvent } from 'dom-event-testing-library';
 import { type ComponentProps, createRef } from 'react';
-import { afterEach, assert, describe, expect, test, vi } from 'vitest';
+import { assert, describe, expect, test, vi } from 'vitest';
 
 import TextInput from '..';
-import { terminateResponder } from '../../../modules/useResponderEvents/ResponderSystem';
 import type { PlatformMethods } from '../../../types';
 import View from '../../View';
-
-const resizeObserver = vi.hoisted(() => {
-  const observe = vi.fn<(node: Element) => void>();
-  const unobserve = vi.fn<(node: Element) => void>();
-
-  window.ResizeObserver = class {
-    observe = observe;
-    unobserve = unobserve;
-    disconnect() {}
-  };
-
-  return { observe, unobserve };
-});
 
 type TextInputNode = HTMLElement &
   PlatformMethods & {
@@ -357,57 +343,6 @@ describe('components/TextInput', () => {
       const { container } = render(<TextInput multiline />);
       const textarea = findTextArea(container);
       expect(textarea.getAttribute('rows')).toEqual('1');
-    });
-  });
-
-  describe('prop "onLayout"', () => {
-    test('observes the node only while it is set', () => {
-      const ref = createRef<
-        TextInputNode & { __reactLayoutHandler?: unknown }
-      >();
-
-      const onLayout = vi.fn();
-      const { rerender } = render(<TextInput ref={ref} />);
-      const node = ref.current;
-
-      rerender(<TextInput onLayout={onLayout} ref={ref} />);
-      expect(ref.current).toBe(node);
-      expect(node?.__reactLayoutHandler).toBe(onLayout);
-      expect(resizeObserver.observe).toHaveBeenCalledWith(node);
-
-      rerender(<TextInput ref={ref} />);
-      expect(ref.current).toBe(node);
-      expect(node?.__reactLayoutHandler).toBeUndefined();
-      expect(resizeObserver.unobserve).toHaveBeenCalledWith(node);
-    });
-  });
-
-  describe('responder props', () => {
-    afterEach(() => {
-      terminateResponder();
-    });
-
-    test('work when added after the first render, and stop when removed', () => {
-      const ref = createRef<TextInputNode>();
-      const onResponderGrant = vi.fn();
-      const { rerender } = render(<TextInput ref={ref} />);
-      const node = ref.current;
-
-      rerender(
-        <TextInput
-          onResponderGrant={onResponderGrant}
-          onStartShouldSetResponder={() => true}
-          ref={ref}
-        />
-      );
-      expect(ref.current).toBe(node);
-      domEvent.press(node, { pointerType: 'touch' });
-      expect(onResponderGrant).toHaveBeenCalledOnce();
-
-      rerender(<TextInput onResponderGrant={onResponderGrant} ref={ref} />);
-      expect(ref.current).toBe(node);
-      domEvent.press(node, { pointerType: 'touch' });
-      expect(onResponderGrant).toHaveBeenCalledOnce();
     });
   });
 

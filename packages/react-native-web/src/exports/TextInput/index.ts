@@ -23,14 +23,13 @@ import {
 } from 'react';
 
 import * as forwardedProps from '../../modules/forwardedProps';
-import HostNodeEffects from '../../modules/HostNodeEffects';
 import pick from '../../modules/pick';
-import setupHostNode from '../../modules/setupHostNode';
+import setPlatformMethods from '../../modules/setPlatformMethods';
 import TextInputState from '../../modules/TextInputState';
+import useElementLayout from '../../modules/useElementLayout';
 import { getLocaleDirection, useLocaleContext } from '../../modules/useLocale';
 import useMergeRefs from '../../modules/useMergeRefs';
-import { requiresResponderSystem } from '../../modules/useResponderEvents';
-import type { ResponderConfig } from '../../modules/useResponderEvents/ResponderSystem';
+import useResponderEvents from '../../modules/useResponderEvents';
 import type { Nullable, PlatformMethods } from '../../types';
 import createElement from '../createElement';
 import StyleSheet from '../StyleSheet';
@@ -283,7 +282,7 @@ const TextInput = (
   const imperativeRef = useMemo(
     () => (hostNode: TextInputNode | null) => {
       // TextInput needs to add more methods to the hostNode in addition to those
-      // added by `setupHostNode`. This is temporarily until an API like
+      // added by `setPlatformMethods`. This is temporarily until an API like
       // `TextInput.clear(hostRef)` is added to React Native.
       if (hostNode != null) {
         hostNode.clear = function () {
@@ -435,7 +434,9 @@ const TextInput = (
 
   const component = multiline ? 'textarea' : 'input';
 
-  const responderConfig: ResponderConfig = {
+  useElementLayout(hostRef, onLayout);
+
+  useResponderEvents(hostRef, {
     onMoveShouldSetResponder,
     onMoveShouldSetResponderCapture,
     onResponderEnd,
@@ -452,7 +453,7 @@ const TextInput = (
     onSelectionChangeShouldSetResponderCapture,
     onStartShouldSetResponder,
     onStartShouldSetResponderCapture
-  };
+  });
 
   const { direction: contextDirection } = useLocaleContext();
   const supportedProps = pick(props, forwardPropsList);
@@ -487,7 +488,7 @@ const TextInput = (
   supportedProps.virtualkeyboardpolicy =
     showSoftInputOnFocus === false ? 'manual' : 'auto';
 
-  const setRef = useMergeRefs(hostRef, setupHostNode, imperativeRef, ref);
+  const setRef = useMergeRefs(hostRef, setPlatformMethods, imperativeRef, ref);
 
   supportedProps.ref = setRef;
 
@@ -500,19 +501,7 @@ const TextInput = (
     writingDirection
   });
 
-  return onLayout != null || requiresResponderSystem(responderConfig) ? (
-    <>
-      {element}
-
-      <HostNodeEffects
-        hostRef={hostRef}
-        onLayout={onLayout}
-        responderConfig={responderConfig}
-      />
-    </>
-  ) : (
-    element
-  );
+  return element;
 };
 
 TextInput.displayName = 'TextInput';

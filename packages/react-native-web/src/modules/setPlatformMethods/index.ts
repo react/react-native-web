@@ -7,16 +7,12 @@
 
 import UIManager from '../../exports/UIManager';
 import type { Nullable, PlatformMethods } from '../../types';
-import * as ResponderSystem from '../useResponderEvents/ResponderSystem';
 
 /**
- * Ref callback for host elements. Adds non-standard methods until React Native
- * has an API like `ReactNative.measure(hostRef, callback)`.
- *
- * Also attaches the Responder System's global listeners, since View, Text and
- * TextInput only render `ResponderEvents` when they have responder props.
+ * Adds non-standard methods to the hode element. This is temporarily until an
+ * API like `ReactNative.measure(hostRef, callback)` is added to React Native.
  */
-export default function setupHostNode(
+export default function setPlatformMethods(
   hostNode: Nullable<HTMLElement & PlatformMethods>
 ) {
   if (hostNode != null) {
@@ -27,6 +23,5 @@ export default function setupHostNode(
       UIManager.measureInWindow(hostNode, callback);
     // Not supported on web. Kept so code shared with native doesn't crash.
     hostNode.setNativeProps = () => {};
-    ResponderSystem.attachListeners();
   }
 }
