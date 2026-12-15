@@ -514,13 +514,7 @@ const TextInput = (
         <ResponderEvents config={responderConfig} hostRef={hostRef} />
       )}
 
-      {hasLayout && (
-        <ElementLayout
-          elementType={component}
-          hostRef={hostRef}
-          onLayout={onLayout}
-        />
-      )}
+      {hasLayout && <ElementLayout hostRef={hostRef} onLayout={onLayout} />}
     </>
   ) : (
     element

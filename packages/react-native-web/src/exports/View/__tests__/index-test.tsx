@@ -285,6 +285,21 @@ describe('components/View', () => {
       expect(node?.__reactLayoutHandler).toBeUndefined();
       expect(resizeObserver.unobserve).toHaveBeenCalledWith(node);
     });
+
+    test('observes the new node when the host element is replaced', () => {
+      const ref = createRef<HostNode & { __reactLayoutHandler?: unknown }>();
+      const onLayout = vi.fn();
+      const { rerender } = render(<View onLayout={onLayout} ref={ref} />);
+      const node = ref.current;
+
+      rerender(<View onLayout={onLayout} ref={ref} role="button" />);
+      const newNode = ref.current;
+      expect(newNode).not.toBe(node);
+      expect(node?.__reactLayoutHandler).toBeUndefined();
+      expect(newNode?.__reactLayoutHandler).toBe(onLayout);
+      expect(resizeObserver.unobserve).toHaveBeenCalledWith(node);
+      expect(resizeObserver.observe).toHaveBeenCalledWith(newNode);
+    });
   });
 
   describe('responder props', () => {

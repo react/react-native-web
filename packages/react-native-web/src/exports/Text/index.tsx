@@ -203,17 +203,10 @@ const Text = (
         <ResponderEvents config={responderConfig} hostRef={hostRef} />
       )}
 
-      {hasLayout && (
-        <ElementLayout
-          elementType={component}
-          hostRef={hostRef}
-          onLayout={onLayout}
-        />
-      )}
+      {hasLayout && <ElementLayout hostRef={hostRef} onLayout={onLayout} />}
 
       {hasTextLayout && (
         <TextLayout
-          elementType={component}
           hostRef={hostRef}
           numberOfLines={numberOfLines}
           onTextLayout={onTextLayout}

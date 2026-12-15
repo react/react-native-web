@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import UIManager from '../../exports/UIManager';
 import type { LayoutEvent, Nullable } from '../../types';
@@ -50,45 +50,52 @@ function getResizeObserver(): Nullable<ResizeObserver> {
   return resizeObserver;
 }
 
+function unobserveNode(
+  observer: Nullable<ResizeObserver>,
+  node: LayoutHandlerNode
+) {
+  observer?.unobserve(node);
+  node[DOM_LAYOUT_HANDLER_NAME] = undefined;
+}
+
 export default function useElementLayout(
   ref: { readonly current: Nullable<LayoutHandlerNode> },
-  elementType: string,
   onLayout: ((e: LayoutEvent) => void) | undefined
 ) {
   const observer = getResizeObserver();
-  const hasOnLayout = onLayout != null;
+  const observedNodeRef = useRef<Nullable<LayoutHandlerNode>>(null);
 
+  // Runs after each commit, since a new host node does not change any
+  // dependency (for example when 'role' changes the tag name)
   useLayoutEffect(() => {
-    const node = ref.current;
+    const node = onLayout != null ? ref.current : null;
+    const observedNode = observedNodeRef.current;
 
-    if (
-      node != null &&
-      (onLayout != null || node[DOM_LAYOUT_HANDLER_NAME] != null)
-    ) {
+    if (node !== observedNode) {
+      if (observedNode != null) {
+        unobserveNode(observer, observedNode);
+      }
+      if (node != null) {
+        observer?.observe(node);
+      }
+      observedNodeRef.current = node;
+    }
+
+    if (node != null) {
       node[DOM_LAYOUT_HANDLER_NAME] = onLayout;
     }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [ref, elementType, onLayout]);
+  });
 
-  // Observing is done in a separate effect, so that it runs again when
-  // 'onLayout' is added or removed, but not each time the function changes.
   useLayoutEffect(() => {
-    const node = ref.current;
+    return () => {
+      const observedNode = observedNodeRef.current;
 
-    if (
-      node != null &&
-      observer != null &&
-      typeof node[DOM_LAYOUT_HANDLER_NAME] === 'function'
-    ) {
-      observer.observe(node);
-
-      return () => {
-        observer.unobserve(node);
-        node[DOM_LAYOUT_HANDLER_NAME] = undefined;
-      };
-    }
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [ref, elementType, hasOnLayout, observer]);
+      if (observedNode != null) {
+        unobserveNode(observer, observedNode);
+        observedNodeRef.current = null;
+      }
+    };
+  }, [observer]);
 }
 
 /**
@@ -96,10 +103,9 @@ export default function useElementLayout(
  * `onLayout` is set, so the ref is attached when the layout effects run.
  */
 export function ElementLayout(props: {
-  elementType: string;
   hostRef: { readonly current: Nullable<LayoutHandlerNode> };
   onLayout: (e: LayoutEvent) => void;
 }): null {
-  useElementLayout(props.hostRef, props.elementType, props.onLayout);
+  useElementLayout(props.hostRef, props.onLayout);
   return null;
 }
