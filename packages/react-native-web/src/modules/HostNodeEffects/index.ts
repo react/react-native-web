@@ -18,8 +18,8 @@ export default function HostNodeEffects(props: {
   onTextLayout?: ((e: TextLayoutEvent) => void) | undefined;
   responderConfig: ResponderConfig;
 }): null {
-  useResponderEvents(props.hostRef, props.responderConfig);
   useElementLayout(props.hostRef, props.onLayout);
+  useResponderEvents(props.hostRef, props.responderConfig);
   useTextLayout(props.hostRef, props.onTextLayout, props.numberOfLines);
   return null;
 }
