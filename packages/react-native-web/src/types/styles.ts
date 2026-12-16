@@ -5,8 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type * as RN from 'react-native';
+
 import type { StyleValue } from '../exports/StyleSheet/compiler/normalizeValue';
-import type { ColorValue, DimensionValue, Nullable } from './index';
+import type { ColorValue, Nullable } from './index';
 
 /**
  * Animations and transitions
@@ -46,7 +48,7 @@ export type AnimationStyles = {
  */
 
 type BorderRadiusValue = number | string;
-type BorderStyleValue = 'solid' | 'dotted' | 'dashed';
+type BorderStyleValue = NonNullable<RN.ViewStyle['borderStyle']>;
 
 export type BorderStyles = {
   // color
@@ -167,98 +169,80 @@ type OverflowValue = 'auto' | 'hidden' | 'scroll' | 'visible';
 type VisiblilityValue = 'hidden' | 'visible';
 
 export type LayoutStyles = {
-  alignContent?:
-    | 'center'
-    | 'flex-end'
-    | 'flex-start'
-    | 'space-around'
-    | 'space-between'
-    | 'stretch';
-  alignItems?: 'baseline' | 'center' | 'flex-end' | 'flex-start' | 'stretch';
-  alignSelf?:
-    | 'auto'
-    | 'baseline'
-    | 'center'
-    | 'flex-end'
-    | 'flex-start'
-    | 'stretch';
+  alignContent?: RN.ViewStyle['alignContent'];
+  alignItems?: RN.ViewStyle['alignItems'];
+  alignSelf?: RN.ViewStyle['alignSelf'];
   aspectRatio?: number | string;
-  backfaceVisibility?: VisiblilityValue;
-  borderWidth?: DimensionValue;
-  borderBlockWidth?: DimensionValue;
-  borderBlockEndWidth?: DimensionValue;
-  borderBlockStartWidth?: DimensionValue;
-  borderBottomWidth?: DimensionValue;
-  borderInlineWidth?: DimensionValue;
-  borderInlineEndWidth?: DimensionValue;
-  borderInlineStartWidth?: DimensionValue;
-  borderLeftWidth?: DimensionValue;
-  borderRightWidth?: DimensionValue;
-  borderTopWidth?: DimensionValue;
-  bottom?: DimensionValue;
+  backfaceVisibility?: RN.ViewStyle['backfaceVisibility'];
+  borderWidth?: RN.DimensionValue;
+  borderBlockWidth?: RN.DimensionValue;
+  borderBlockEndWidth?: RN.DimensionValue;
+  borderBlockStartWidth?: RN.DimensionValue;
+  borderBottomWidth?: RN.DimensionValue;
+  borderInlineWidth?: RN.DimensionValue;
+  borderInlineEndWidth?: RN.DimensionValue;
+  borderInlineStartWidth?: RN.DimensionValue;
+  borderLeftWidth?: RN.DimensionValue;
+  borderRightWidth?: RN.DimensionValue;
+  borderTopWidth?: RN.DimensionValue;
+  bottom?: RN.DimensionValue;
   boxSizing?: 'border-box' | 'content-box' | 'padding-box';
-  columnGap?: DimensionValue;
-  direction?: 'inherit' | 'ltr' | 'rtl';
+  columnGap?: RN.DimensionValue;
+  direction?: RN.ViewStyle['direction'];
   display?: string;
   flex?: number;
-  flexBasis?: DimensionValue;
-  flexDirection?: 'column' | 'column-reverse' | 'row' | 'row-reverse';
+  flexBasis?: RN.DimensionValue;
+  flexDirection?: RN.ViewStyle['flexDirection'];
   flexGrow?: number;
   flexShrink?: number;
-  flexWrap?: 'nowrap' | 'wrap' | 'wrap-reverse';
-  gap?: DimensionValue;
-  height?: DimensionValue;
-  inset?: DimensionValue;
-  insetBlock?: DimensionValue;
-  insetBlockEnd?: DimensionValue;
-  insetBlockStart?: DimensionValue;
-  insetInline?: DimensionValue;
-  insetInlineEnd?: DimensionValue;
-  insetInlineStart?: DimensionValue;
-  justifyContent?:
-    | 'center'
-    | 'flex-end'
-    | 'flex-start'
-    | 'space-around'
-    | 'space-between'
-    | 'space-evenly';
-  left?: DimensionValue;
-  margin?: DimensionValue;
-  marginBlock?: DimensionValue;
-  marginBlockEnd?: DimensionValue;
-  marginBlockStart?: DimensionValue;
-  marginBottom?: DimensionValue;
-  marginInline?: DimensionValue;
-  marginInlineEnd?: DimensionValue;
-  marginInlineStart?: DimensionValue;
-  marginLeft?: DimensionValue;
-  marginRight?: DimensionValue;
-  marginTop?: DimensionValue;
-  maxHeight?: DimensionValue;
-  maxWidth?: DimensionValue;
-  minHeight?: DimensionValue;
-  minWidth?: DimensionValue;
+  flexWrap?: RN.ViewStyle['flexWrap'];
+  gap?: RN.DimensionValue;
+  height?: RN.DimensionValue;
+  inset?: RN.DimensionValue;
+  insetBlock?: RN.DimensionValue;
+  insetBlockEnd?: RN.DimensionValue;
+  insetBlockStart?: RN.DimensionValue;
+  insetInline?: RN.DimensionValue;
+  insetInlineEnd?: RN.DimensionValue;
+  insetInlineStart?: RN.DimensionValue;
+  justifyContent?: RN.ViewStyle['justifyContent'];
+  left?: RN.DimensionValue;
+  margin?: RN.DimensionValue;
+  marginBlock?: RN.DimensionValue;
+  marginBlockEnd?: RN.DimensionValue;
+  marginBlockStart?: RN.DimensionValue;
+  marginBottom?: RN.DimensionValue;
+  marginInline?: RN.DimensionValue;
+  marginInlineEnd?: RN.DimensionValue;
+  marginInlineStart?: RN.DimensionValue;
+  marginLeft?: RN.DimensionValue;
+  marginRight?: RN.DimensionValue;
+  marginTop?: RN.DimensionValue;
+  maxHeight?: RN.DimensionValue;
+  maxWidth?: RN.DimensionValue;
+  minHeight?: RN.DimensionValue;
+  minWidth?: RN.DimensionValue;
   order?: number;
   overflow?: OverflowValue;
   overflowX?: OverflowValue;
   overflowY?: OverflowValue;
-  padding?: DimensionValue;
-  paddingBlock?: DimensionValue;
-  paddingBlockEnd?: DimensionValue;
-  paddingBlockStart?: DimensionValue;
-  paddingBottom?: DimensionValue;
-  paddingInline?: DimensionValue;
-  paddingInlineEnd?: DimensionValue;
-  paddingInlineStart?: DimensionValue;
-  paddingLeft?: DimensionValue;
-  paddingRight?: DimensionValue;
-  paddingTop?: DimensionValue;
+  padding?: RN.DimensionValue;
+  paddingBlock?: RN.DimensionValue;
+  paddingBlockEnd?: RN.DimensionValue;
+  paddingBlockStart?: RN.DimensionValue;
+  paddingBottom?: RN.DimensionValue;
+  paddingInline?: RN.DimensionValue;
+  paddingInlineEnd?: RN.DimensionValue;
+  paddingInlineStart?: RN.DimensionValue;
+  paddingLeft?: RN.DimensionValue;
+  paddingRight?: RN.DimensionValue;
+  paddingTop?: RN.DimensionValue;
   position?: 'absolute' | 'fixed' | 'relative' | 'static' | 'sticky';
-  right?: DimensionValue;
-  rowGap?: DimensionValue;
-  top?: DimensionValue;
+  right?: RN.DimensionValue;
+  rowGap?: RN.DimensionValue;
+  top?: RN.DimensionValue;
   visibility?: VisiblilityValue;
-  width?: DimensionValue;
+  width?: RN.DimensionValue;
   zIndex?: number;
   /**
    * @platform web
@@ -275,18 +259,18 @@ export type LayoutStyles = {
   gridTemplateColumns?: string;
   gridTemplateRows?: string;
   gridTemplateAreas?: string;
-  borderEndWidth?: DimensionValue;
-  borderStartWidth?: DimensionValue;
-  end?: DimensionValue;
-  marginHorizontal?: DimensionValue;
-  marginEnd?: DimensionValue;
-  marginStart?: DimensionValue;
-  marginVertical?: DimensionValue;
-  paddingHorizontal?: DimensionValue;
-  paddingStart?: DimensionValue;
-  paddingEnd?: DimensionValue;
-  paddingVertical?: DimensionValue;
-  start?: DimensionValue;
+  borderEndWidth?: RN.DimensionValue;
+  borderStartWidth?: RN.DimensionValue;
+  end?: RN.DimensionValue;
+  marginHorizontal?: RN.DimensionValue;
+  marginEnd?: RN.DimensionValue;
+  marginStart?: RN.DimensionValue;
+  marginVertical?: RN.DimensionValue;
+  paddingHorizontal?: RN.DimensionValue;
+  paddingStart?: RN.DimensionValue;
+  paddingEnd?: RN.DimensionValue;
+  paddingVertical?: RN.DimensionValue;
+  start?: RN.DimensionValue;
 };
 
 /**
@@ -296,11 +280,11 @@ export type LayoutStyles = {
 export type ShadowStyles = {
   shadowColor?: ColorValue;
   shadowOffset?: {
-    width?: DimensionValue;
-    height?: DimensionValue;
+    width?: RN.DimensionValue;
+    height?: RN.DimensionValue;
   };
   shadowOpacity?: number;
-  shadowRadius?: DimensionValue;
+  shadowRadius?: RN.DimensionValue;
 };
 
 /**

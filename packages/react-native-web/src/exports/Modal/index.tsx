@@ -18,6 +18,7 @@ import {
   useMemo,
   useState
 } from 'react';
+import type * as RN from 'react-native';
 
 import type View from '../View';
 import type { ViewProps } from '../View';
@@ -27,7 +28,7 @@ import ModalFocusTrap from './ModalFocusTrap';
 import ModalPortal from './ModalPortal';
 
 export type ModalProps = ViewProps & {
-  animationType?: 'none' | 'slide' | 'fade';
+  animationType?: RN.ModalProps['animationType'];
   children?: ReactNode;
   hardwareAccelerated?: boolean;
   onDismiss?: () => unknown;
@@ -35,19 +36,9 @@ export type ModalProps = ViewProps & {
   onRequestClose?: () => void;
   onShow?: () => void;
   ref?: Ref<ComponentRef<typeof View>>;
-  presentationStyle?:
-    | 'fullScreen'
-    | 'pageSheet'
-    | 'formSheet'
-    | 'overFullScreen';
+  presentationStyle?: RN.ModalProps['presentationStyle'];
   statusBarTranslucent?: boolean;
-  supportedOrientations?: Array<
-    | 'portrait'
-    | 'portrait-upside-down'
-    | 'landscape'
-    | 'landscape-left'
-    | 'landscape-right'
-  >;
+  supportedOrientations?: RN.ModalProps['supportedOrientations'];
   transparent?: boolean;
   visible?: boolean;
 };

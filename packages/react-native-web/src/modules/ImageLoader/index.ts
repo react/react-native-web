@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type * as RN from 'react-native';
+
 import type { Nullable } from '../../types';
 
 const dataUriPattern = /^data:/;
@@ -80,11 +82,6 @@ export class ImageUriCache {
   }
 }
 
-export type ImageSize = {
-  width: number;
-  height: number;
-};
-
 type ImageLoadEventData = {
   source: {
     height: number;
@@ -117,7 +114,7 @@ const ImageLoader = {
     uri: string,
     success?: (width: number, height: number) => void,
     failure?: (error: unknown) => void
-  ): Promise<ImageSize> | undefined {
+  ): Promise<RN.ImageSize> | undefined {
     const requestId = ImageLoader.generateRequestId();
     const request = ImageLoader.load(uri, requestId);
     const image = requests[`${requestId}`];

@@ -6,8 +6,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type * as RN from 'react-native';
+
 import type { ImageLoadEvent } from '../../modules/ImageLoader';
-import type { ColorValue, GenericStyleProp, LayoutEvent } from '../../types';
+import type { ColorValue, LayoutEvent } from '../../types';
 import type { ViewProps, ViewStyle } from '../View/types';
 
 export type SourceObject = {
@@ -37,7 +39,7 @@ export type SourceObject = {
    *
    * @platform ios
    */
-  cache?: 'default' | 'reload' | 'force-cache' | 'only-if-cached';
+  cache?: RN.ImageURISource['cache'];
   /**
    * `headers` is an object representing the HTTP headers to send along with the
    * request for a remote image.
@@ -67,18 +69,10 @@ export type SourceObject = {
   width?: number;
 };
 
-export type ResizeMode =
-  | 'center'
-  | 'contain'
-  | 'cover'
-  | 'none'
-  | 'repeat'
-  | 'stretch';
-
 export type Source = number | string | SourceObject | Array<SourceObject>;
 
 export type ImageStyle = ViewStyle & {
-  resizeMode?: ResizeMode;
+  resizeMode?: RN.ImageResizeMode;
   tintColor?: ColorValue;
 };
 
@@ -92,9 +86,9 @@ export type ImageProps = Omit<ViewProps, 'style'> & {
   onLoadEnd?: () => void;
   onLoadStart?: () => void;
   onProgress?: (e: unknown) => void;
-  resizeMode?: ResizeMode;
+  resizeMode?: RN.ImageResizeMode;
   source?: Source;
   src?: string;
-  style?: GenericStyleProp<ImageStyle>;
+  style?: RN.StyleProp<ImageStyle>;
   tintColor?: ColorValue;
 };

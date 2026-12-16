@@ -7,12 +7,9 @@
  */
 
 import type { MouseEvent } from 'react';
+import type * as RN from 'react-native';
 
-import type {
-  ColorValue,
-  GenericStyleProp,
-  TextLayoutEvent
-} from '../../types';
+import type { ColorValue, TextLayoutEvent } from '../../types';
 import type { ViewProps, ViewStyle } from '../View/types';
 
 type FontWeightValue =
@@ -33,7 +30,7 @@ export type TextStyle = ViewStyle & {
   fontFamily?: string;
   fontFeatureSettings?: string;
   fontSize?: number | string;
-  fontStyle?: 'italic' | 'normal';
+  fontStyle?: RN.TextStyle['fontStyle'];
   fontWeight?: FontWeightValue;
   fontVariant?:
     | ReadonlyArray<
@@ -90,12 +87,8 @@ export type TextStyle = ViewStyle & {
     | 'start';
   textAlignVertical?: string;
   textDecorationColor?: ColorValue;
-  textDecorationLine?:
-    | 'none'
-    | 'underline'
-    | 'line-through'
-    | 'underline line-through';
-  textDecorationStyle?: 'solid' | 'double' | 'dotted' | 'dashed';
+  textDecorationLine?: RN.TextStyle['textDecorationLine'];
+  textDecorationStyle?: RN.TextStyle['textDecorationStyle'];
   textEmphasis?: string;
   textEmphasisColor?: ColorValue;
   textEmphasisPosition?: string;
@@ -112,7 +105,7 @@ export type TextStyle = ViewStyle & {
   textShadowOffset?: { width?: number; height?: number };
   textShadowRadius?: number;
   textSizeAdjust?: string;
-  textTransform?: 'capitalize' | 'lowercase' | 'none' | 'uppercase';
+  textTransform?: RN.TextStyle['textTransform'];
   unicodeBidi?:
     | 'normal'
     | 'bidi-override'
@@ -125,7 +118,7 @@ export type TextStyle = ViewStyle & {
   whiteSpace?: string;
   wordBreak?: 'normal' | 'break-all' | 'break-word' | 'keep-all';
   wordWrap?: string;
-  writingDirection?: 'auto' | 'ltr' | 'rtl';
+  writingDirection?: RN.TextStyle['writingDirection'];
   /* @platform web */
   MozOsxFontSmoothing?: string;
   WebkitFontSmoothing?: string;
@@ -142,7 +135,7 @@ export type TextProps = Omit<ViewProps, 'dir' | 'style'> & {
     | 'none'
     | 'text';
   dir?: 'auto' | 'ltr' | 'rtl';
-  ellipsizeMode?: 'clip' | 'head' | 'middle' | 'tail';
+  ellipsizeMode?: RN.TextProps['ellipsizeMode'];
   numberOfLines?: number;
   role?:
     | 'button'
@@ -153,7 +146,7 @@ export type TextProps = Omit<ViewProps, 'dir' | 'style'> & {
     | 'listitem'
     | 'none'
     | 'text';
-  style?: GenericStyleProp<TextStyle>;
+  style?: RN.StyleProp<TextStyle>;
   testID?: string;
   onPress?: (e: MouseEvent<HTMLElement>) => void;
   onTextLayout?: (e: TextLayoutEvent) => void;

@@ -9,6 +9,7 @@
 'use client';
 
 import type { ComponentRef, ReactNode, Ref } from 'react';
+import type * as RN from 'react-native';
 
 import StyleSheet from '../StyleSheet';
 import View, { type ViewProps } from '../View';
@@ -22,7 +23,7 @@ type ActivityIndicatorProps = ViewProps & {
   color?: string;
   hidesWhenStopped?: boolean;
   ref?: Ref<ComponentRef<typeof View>>;
-  size?: 'small' | 'large' | number;
+  size?: RN.ActivityIndicatorProps['size'];
 };
 
 const ActivityIndicator = (props: ActivityIndicatorProps): ReactNode => {

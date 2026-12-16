@@ -7,10 +7,11 @@
 
 'use client';
 
+import type * as RN from 'react-native';
+
 import canUseDOM from '../../modules/canUseDom';
 
 type ChangeHandler = (enabled: boolean) => void;
-type EventSubscription = { remove: () => void };
 
 const createMedia = (query: string, fallback: boolean) => {
   if (!canUseDOM || typeof window.matchMedia !== 'function') {
@@ -18,7 +19,7 @@ const createMedia = (query: string, fallback: boolean) => {
       get matches(): boolean {
         return fallback;
       },
-      addChangeHandler(handler: ChangeHandler): EventSubscription {
+      addChangeHandler(handler: ChangeHandler): RN.EventSubscription {
         return { remove() {} };
       }
     };
@@ -37,7 +38,7 @@ const createMedia = (query: string, fallback: boolean) => {
     get matches(): boolean {
       return media.matches;
     },
-    addChangeHandler(handler: ChangeHandler): EventSubscription {
+    addChangeHandler(handler: ChangeHandler): RN.EventSubscription {
       const entry = { handler };
 
       if (handlers.size === 0) {
@@ -97,7 +98,7 @@ const AccessibilityInfo = {
   addEventListener(
     eventName: string,
     handler: ChangeHandler
-  ): EventSubscription {
+  ): RN.EventSubscription {
     if (eventName === 'highTextContrastChanged') {
       return prefersContrastMedia.addChangeHandler(handler);
     } else if (eventName === 'reduceMotionChanged') {

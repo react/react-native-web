@@ -5,14 +5,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type * as RN from 'react-native';
+
 import getBoundingClientRect from '../../modules/getBoundingClientRect';
 import setValueForStyles from '../../modules/setValueForStyles';
-import type {
-  MeasureInWindowOnSuccessCallback,
-  MeasureLayoutOnSuccessCallback,
-  MeasureOnSuccessCallback,
-  Nullable
-} from '../../types';
+import type { Nullable } from '../../types';
 
 type Rect = {
   width: number;
@@ -53,7 +50,7 @@ const getRect = (node: HTMLElement): Rect => {
 const measureLayout = (
   node: HTMLElement,
   relativeToNativeNode: Nullable<HTMLElement>,
-  callback: MeasureOnSuccessCallback
+  callback: RN.MeasureOnSuccessCallback
 ): void => {
   const relativeNode: Nullable<HTMLElement> =
     relativeToNativeNode ||
@@ -104,13 +101,13 @@ const UIManager = {
     } catch {}
   },
 
-  measure(node: HTMLElement, callback: MeasureOnSuccessCallback): void {
+  measure(node: HTMLElement, callback: RN.MeasureOnSuccessCallback): void {
     measureLayout(node, null, callback);
   },
 
   measureInWindow(
     node: HTMLElement,
-    callback: MeasureInWindowOnSuccessCallback
+    callback: RN.MeasureInWindowOnSuccessCallback
   ): void {
     if (node) {
       setTimeout(() => {
@@ -131,7 +128,7 @@ const UIManager = {
     node: HTMLElement,
     relativeToNativeNode: Nullable<HTMLElement>,
     onFail: (error: unknown) => void,
-    onSuccess: MeasureLayoutOnSuccessCallback
+    onSuccess: RN.MeasureLayoutOnSuccessCallback
   ): void {
     measureLayout(node, relativeToNativeNode, (x, y, width, height) =>
       onSuccess(x, y, width, height)

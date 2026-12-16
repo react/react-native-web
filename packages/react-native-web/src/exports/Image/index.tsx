@@ -18,13 +18,11 @@ import {
   useRef,
   useState
 } from 'react';
+import type * as RN from 'react-native';
 
 import { type PackagerAsset, getAssetByID } from '../../modules/AssetRegistry';
 import compactJoin from '../../modules/compactJoin';
-import ImageLoader, {
-  type ImageSize,
-  ImageUriCache
-} from '../../modules/ImageLoader';
+import ImageLoader, { ImageUriCache } from '../../modules/ImageLoader';
 import type { ColorValue, LayoutEvent, Nullable } from '../../types';
 import createElement from '../createElement';
 import PixelRatio from '../PixelRatio';
@@ -32,7 +30,7 @@ import StyleSheet from '../StyleSheet';
 import { createBoxShadowValue } from '../StyleSheet/preprocess';
 import TextAncestorContext from '../Text/TextAncestorContext';
 import View from '../View';
-import type { ImageProps, ResizeMode, Source, SourceObject } from './types';
+import type { ImageProps, Source, SourceObject } from './types';
 
 export type { ImageProps };
 
@@ -72,7 +70,7 @@ function extractNonStandardStyleProps(
   blurRadius: Nullable<number>,
   filterId: Nullable<number>,
   tintColorProp: Nullable<ColorValue>
-): [Nullable<ResizeMode>, string | undefined, Nullable<ColorValue>] {
+): [Nullable<RN.ImageResizeMode>, string | undefined, Nullable<ColorValue>] {
   const flatStyle = StyleSheet.flatten(style);
   const { resizeMode, shadowOffset, tintColor } = flatStyle;
 
@@ -395,7 +393,7 @@ Image.getSize = function (
   uri: string,
   success?: (width: number, height: number) => void,
   failure?: (error: unknown) => void
-): Promise<ImageSize> | undefined {
+): Promise<RN.ImageSize> | undefined {
   return ImageLoader.getSize(uri, success, failure);
 };
 

@@ -7,11 +7,12 @@
  */
 
 import type { ComponentRef, ReactNode, Ref } from 'react';
+import type * as RN from 'react-native';
 
 import View, { type ViewProps } from '../View';
 
 type KeyboardAvoidingViewProps = ViewProps & {
-  behavior?: 'height' | 'padding' | 'position';
+  behavior?: RN.KeyboardAvoidingViewProps['behavior'];
   contentContainerStyle?: ViewProps['style'];
   keyboardVerticalOffset?: number;
   ref?: Ref<ComponentRef<typeof View>>;

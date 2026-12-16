@@ -8,22 +8,23 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import type * as RN from 'react-native';
 
-import AppState, { type AppStateStatus } from '../AppState';
+import AppState from '../AppState';
 
 function subscribe(callback: () => void): () => void {
   const subscription = AppState.addEventListener('change', callback);
   return () => subscription.remove();
 }
 
-function getSnapshot(): AppStateStatus {
+function getSnapshot(): RN.AppStateStatus {
   return AppState.currentState;
 }
 
-function getServerSnapshot(): AppStateStatus {
+function getServerSnapshot(): RN.AppStateStatus {
   return 'active';
 }
 
-export default function useAppState(): AppStateStatus {
+export default function useAppState(): RN.AppStateStatus {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

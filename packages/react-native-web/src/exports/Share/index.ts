@@ -7,23 +7,13 @@
  */
 
 import invariant from 'invariant';
-
-import type { ColorValue } from '../../types';
-
-type Content =
-  | { title?: string; message?: string; url: string }
-  | { title?: string; message: string; url?: string };
-
-type Options = {
-  dialogTitle?: string;
-  excludedActivityTypes?: Array<string>;
-  tintColor?: ColorValue;
-  subject?: string;
-  anchor?: number;
-};
+import type * as RN from 'react-native';
 
 class Share {
-  static share(content: Content, options: Options = {}): Promise<void> {
+  static share(
+    content: RN.ShareContent,
+    options: RN.ShareOptions = {}
+  ): Promise<void> {
     invariant(
       typeof content === 'object' && content != null,
       'Content to share must be a valid object'

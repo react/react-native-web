@@ -5,6 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type * as RN from 'react-native';
+
 // Copy of the `styleq` types, which live only in types/styleq.d.ts
 export type CompiledStyle = {
   $$css: boolean | string;
@@ -23,38 +25,15 @@ export type Nullable<T> = T | null | undefined;
 
 export type ColorValue = null | string;
 
-export type DimensionValue = null | number | string;
-
-export type GenericStyleProp<T> =
-  | null
-  | void
-  | Readonly<T>
-  | false
-  | ''
-  | ReadonlyArray<GenericStyleProp<T>>;
-
-export type LayoutValue = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-};
-
 export type LayoutEvent = {
   nativeEvent: {
-    layout: LayoutValue;
+    layout: RN.LayoutRectangle;
     target?: Element;
   };
   timeStamp: number;
 };
 
-export type TextLayoutLine = LayoutValue & {
-  ascender: number;
-  capHeight: number;
-  descender: number;
-  text: string;
-  xHeight: number;
-};
+export type TextLayoutLine = RN.TextLayoutEvent['nativeEvent']['lines'][number];
 
 export type TextLayoutEvent = {
   nativeEvent: {
@@ -64,38 +43,15 @@ export type TextLayoutEvent = {
   timeStamp: number;
 };
 
-export type MeasureOnSuccessCallback = (
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  pageX: number,
-  pageY: number
-) => void;
-
-export type MeasureLayoutOnSuccessCallback = (
-  left: number,
-  top: number,
-  width: number,
-  height: number
-) => void;
-
-export type MeasureInWindowOnSuccessCallback = (
-  x: number,
-  y: number,
-  width: number,
-  height: number
-) => void;
-
 // Mixin to HTMLElement that represents additions from `setPlatformMethods`
 export interface PlatformMethods {
   blur: () => void;
   focus: () => void;
-  measure: (callback: MeasureOnSuccessCallback) => void;
-  measureInWindow: (callback: MeasureInWindowOnSuccessCallback) => void;
+  measure: (callback: RN.MeasureOnSuccessCallback) => void;
+  measureInWindow: (callback: RN.MeasureInWindowOnSuccessCallback) => void;
   measureLayout: (
     relativeToNativeNode: HTMLElement,
-    onSuccess: MeasureLayoutOnSuccessCallback,
+    onSuccess: RN.MeasureLayoutOnSuccessCallback,
     onFail: () => void
   ) => void;
   setNativeProps: (props: { [key: string]: unknown }) => void;

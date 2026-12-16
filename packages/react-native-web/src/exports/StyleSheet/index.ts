@@ -5,10 +5,11 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import type * as RN from 'react-native';
 import { styleq } from 'styleq';
 
 import canUseDOM from '../../modules/canUseDom';
-import type { CompiledStyle, GenericStyleProp, Styles } from '../../types';
+import type { CompiledStyle, Styles } from '../../types';
 import { atomic, classic, inline, type Style } from './compiler';
 import { firstThatWorks, getFirstValue } from './compiler/fallbackValue';
 import { createSheet } from './dom';
@@ -135,7 +136,7 @@ function compose<T, U>(style1: T, style2: U): [T, U] {
  * flatten
  */
 function flatten<T extends object>(
-  ...styles: ReadonlyArray<GenericStyleProp<T>>
+  ...styles: ReadonlyArray<RN.StyleProp<Readonly<T>>>
 ): Partial<T> & Readonly<Record<string, unknown>>;
 function flatten(
   ...styles: ReadonlyArray<unknown>

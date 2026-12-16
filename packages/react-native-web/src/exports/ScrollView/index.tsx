@@ -16,6 +16,7 @@ import {
   Children,
   Component
 } from 'react';
+import type * as RN from 'react-native';
 
 import dismissKeyboard from '../../modules/dismissKeyboard';
 import mergeRefs from '../../modules/mergeRefs';
@@ -35,7 +36,7 @@ export type Props = Omit<ViewProps, 'onScroll'> & {
   contentContainerStyle?: ViewStyle;
   disableScrollViewPanResponder?: boolean;
   horizontal?: boolean | null;
-  keyboardDismissMode?: 'none' | 'interactive' | 'on-drag';
+  keyboardDismissMode?: RN.ScrollViewProps['keyboardDismissMode'];
   onContentSizeChange?: (width: number, height: number) => void;
   onScroll?: (e: ScrollEvent) => void;
   pagingEnabled?: boolean;
@@ -71,13 +72,7 @@ export type ScrollViewNode = HostNode & {
   ) => void;
 };
 
-type ScrollViewScrollToOptions = {
-  x?: number;
-  y?: number;
-  animated?: boolean;
-};
-
-const emptyObject: ScrollViewScrollToOptions = {};
+const emptyObject: RN.ScrollViewScrollToOptions = {};
 
 function stubFalse(): boolean {
   return false;
@@ -162,7 +157,7 @@ class ScrollView extends Component<ScrollViewProps> {
    *
    * scrollResponderScrollTo(options: {x: number = 0; y: number = 0; animated: boolean = true})
    */
-  scrollResponderScrollTo = (options?: ScrollViewScrollToOptions) => {
+  scrollResponderScrollTo = (options?: RN.ScrollViewScrollToOptions) => {
     const { x, y, animated } = options || emptyObject;
     const node = this.getScrollableNode();
     const left = x || 0;
@@ -274,7 +269,7 @@ class ScrollView extends Component<ScrollViewProps> {
    * This is deprecated due to ambiguity (y before x), and SHOULD NOT BE USED.
    */
   scrollTo = (
-    options?: ScrollViewScrollToOptions | number,
+    options?: RN.ScrollViewScrollToOptions | number,
     deprecatedX?: number,
     deprecatedAnimated?: boolean
   ) => {

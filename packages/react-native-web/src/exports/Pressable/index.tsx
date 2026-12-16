@@ -21,6 +21,7 @@ import {
   useRef,
   useState
 } from 'react';
+import type * as RN from 'react-native';
 
 import useHover, { type HoverEventsConfig } from '../../modules/useHover';
 import useMergeRefs from '../../modules/useMergeRefs';
@@ -30,11 +31,11 @@ import type { PlatformMethods } from '../../types';
 import StyleSheet from '../StyleSheet';
 import View, { type ViewProps } from '../View';
 
-export type StateCallbackType = Readonly<{
-  focused: boolean;
-  hovered: boolean;
-  pressed: boolean;
-}>;
+export type StateCallbackType = RN.PressableStateCallbackType &
+  Readonly<{
+    focused: boolean;
+    hovered: boolean;
+  }>;
 
 type ViewStyleProp = ViewProps['style'];
 

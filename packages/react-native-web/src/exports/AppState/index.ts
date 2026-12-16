@@ -9,26 +9,23 @@
 'use client';
 
 import invariant from 'invariant';
+import type * as RN from 'react-native';
 
 import canUseDOM from '../../modules/canUseDom';
 import type { Nullable } from '../../types';
-import EventEmitter, {
-  type EventSubscription
-} from '../../vendor/react-native/vendor/emitter/EventEmitter';
+import EventEmitter from '../../vendor/react-native/vendor/emitter/EventEmitter';
 
 const EVENT_TYPES = ['change', 'memoryWarning'];
 
-export type AppStateStatus = 'active' | 'background';
-
 type AppStateEvents = {
-  change: [AppStateStatus];
+  change: [RN.AppStateStatus];
   memoryWarning: [];
 };
 
 const isAvailable: boolean = canUseDOM && !!document.visibilityState;
 let changeEmitter: Nullable<EventEmitter<AppStateEvents>> = null;
 
-const getCurrentState = (): AppStateStatus =>
+const getCurrentState = (): RN.AppStateStatus =>
   !isAvailable || document.visibilityState === 'visible'
     ? 'active'
     : 'background';
@@ -36,14 +33,14 @@ const getCurrentState = (): AppStateStatus =>
 export default class AppState {
   static isAvailable: boolean = isAvailable;
 
-  static get currentState(): AppStateStatus {
+  static get currentState(): RN.AppStateStatus {
     return getCurrentState();
   }
 
   static addEventListener(
     type: string,
-    handler: (state: AppStateStatus) => unknown
-  ): EventSubscription {
+    handler: (state: RN.AppStateStatus) => unknown
+  ): RN.EventSubscription {
     if (isAvailable) {
       invariant(
         EVENT_TYPES.indexOf(type) !== -1,

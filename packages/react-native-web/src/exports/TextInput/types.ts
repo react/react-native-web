@@ -6,8 +6,9 @@
  */
 
 import type { KeyboardEvent, UIEvent } from 'react';
+import type * as RN from 'react-native';
 
-import type { ColorValue, GenericStyleProp } from '../../types';
+import type { ColorValue } from '../../types';
 import type { TextStyle } from '../Text/types';
 import type { ViewProps } from '../View/types';
 
@@ -16,47 +17,14 @@ export type TextInputStyle = TextStyle & {
   resize?: 'none' | 'vertical' | 'horizontal' | 'both';
 };
 
-export type SubmitBehavior = 'submit' | 'blurAndSubmit' | 'newline';
-
 type TextInputEvent = { nativeEvent: { text: string } };
-
-export type AutoComplete =
-  | 'additional-name'
-  | 'address-line1'
-  | 'address-line2'
-  | 'birthdate-day'
-  | 'birthdate-full'
-  | 'birthdate-month'
-  | 'birthdate-year'
-  | 'cc-csc'
-  | 'cc-exp'
-  | 'cc-exp-month'
-  | 'cc-exp-year'
-  | 'cc-number'
-  | 'country'
-  | 'current-password'
-  | 'email'
-  | 'family-name'
-  | 'given-name'
-  | 'honorific-prefix'
-  | 'honorific-suffix'
-  | 'name'
-  | 'new-password'
-  | 'off'
-  | 'one-time-code'
-  | 'postal-code'
-  | 'street-address'
-  | 'tel'
-  | 'username'
-  /** @platform android, ios */
-  | 'cc-exp-day';
 
 export type TextInputProps = Omit<
   ViewProps,
   'dir' | 'onBlur' | 'onFocus' | 'style'
 > & {
-  autoCapitalize?: 'characters' | 'none' | 'sentences' | 'words';
-  autoComplete?: AutoComplete;
+  autoCapitalize?: RN.AutoCapitalize;
+  autoComplete?: RN.TextInputProps['autoComplete'];
   autoCorrect?: boolean;
   autoFocus?: boolean;
   caretHidden?: boolean;
@@ -64,24 +32,9 @@ export type TextInputProps = Omit<
   defaultValue?: string;
   dir?: 'auto' | 'ltr' | 'rtl';
   disabled?: boolean;
-  enterKeyHint?:
-    | 'enter'
-    | 'done'
-    | 'go'
-    | 'next'
-    | 'previous'
-    | 'search'
-    | 'send';
+  enterKeyHint?: RN.EnterKeyHintTypeOptions;
   inputAccessoryViewID?: string;
-  inputMode?:
-    | 'decimal'
-    | 'email'
-    | 'none'
-    | 'numeric'
-    | 'search'
-    | 'tel'
-    | 'text'
-    | 'url';
+  inputMode?: RN.InputModeOptions;
   maxLength?: number;
   multiline?: boolean;
   onBlur?: (e: TextInputEvent) => void;
@@ -114,9 +67,9 @@ export type TextInputProps = Omit<
   selectionColor?: ColorValue;
   showSoftInputOnFocus?: boolean;
   spellCheck?: boolean;
-  style?: GenericStyleProp<TextInputStyle>;
-  submitBehavior?: SubmitBehavior;
-  textAlign?: 'left' | 'center' | 'right' | 'start' | 'end';
+  style?: RN.StyleProp<TextInputStyle>;
+  submitBehavior?: RN.SubmitBehavior;
+  textAlign?: RN.TextInputProps['textAlign'];
   value?: string;
   editable?: boolean;
   keyboardType?:

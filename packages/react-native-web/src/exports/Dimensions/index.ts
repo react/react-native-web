@@ -9,21 +9,14 @@
 'use client';
 
 import invariant from 'invariant';
+import type * as RN from 'react-native';
 
 import canUseDOM from '../../modules/canUseDom';
 import type { Nullable } from '../../types';
-import type { EventSubscription } from '../../vendor/react-native/vendor/emitter/EventEmitter';
-
-export type DisplayMetrics = {
-  fontScale: number;
-  height: number;
-  scale: number;
-  width: number;
-};
 
 type DimensionsValue = {
-  window: DisplayMetrics;
-  screen: DisplayMetrics;
+  window: RN.DisplayMetrics;
+  screen: RN.DisplayMetrics;
 };
 
 type DimensionKey = 'window' | 'screen';
@@ -105,7 +98,7 @@ function handleResize() {
 }
 
 export default class Dimensions {
-  static get(dimension: DimensionKey): DisplayMetrics {
+  static get(dimension: DimensionKey): RN.DisplayMetrics {
     if (shouldInit) {
       shouldInit = false;
       update();
@@ -130,7 +123,7 @@ export default class Dimensions {
   static addEventListener(
     type: DimensionEventListenerType,
     handler: (dimensions: DimensionsValue) => void
-  ): EventSubscription {
+  ): RN.EventSubscription {
     listeners[type] = listeners[type] || [];
     listeners[type].push(handler);
 

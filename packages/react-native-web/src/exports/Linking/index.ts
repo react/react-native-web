@@ -7,6 +7,7 @@
  */
 
 import invariant from 'invariant';
+import type * as RN from 'react-native';
 
 import canUseDOM from '../../modules/canUseDom';
 
@@ -19,7 +20,7 @@ class Linking {
   // Wrap each listener in an object so the same function can be registered twice
   _listeners: Record<string, Set<{ listener: Listener }>> = {};
 
-  addListener(type: string, listener: Listener): { remove(): void } {
+  addListener(type: string, listener: Listener): RN.EventSubscription {
     const listeners = this._listeners;
     const entry = { listener };
 
@@ -36,7 +37,7 @@ class Linking {
     };
   }
 
-  addEventListener(type: string, listener: Listener): { remove(): void } {
+  addEventListener(type: string, listener: Listener): RN.EventSubscription {
     return this.addListener(type, listener);
   }
 

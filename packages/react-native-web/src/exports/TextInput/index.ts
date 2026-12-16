@@ -21,6 +21,7 @@ import {
   useMemo,
   useRef
 } from 'react';
+import type * as RN from 'react-native';
 
 import * as forwardedProps from '../../modules/forwardedProps';
 import pick from '../../modules/pick';
@@ -33,12 +34,14 @@ import useResponderEvents from '../../modules/useResponderEvents';
 import type { Nullable, PlatformMethods } from '../../types';
 import createElement from '../createElement';
 import StyleSheet from '../StyleSheet';
-import type { AutoComplete, SubmitBehavior, TextInputProps } from './types';
+import type { TextInputProps } from './types';
 
 /**
  * Maps React Native autoComplete values to their HTML equivalent.
  */
-const autoCompleteAliases: Partial<Record<AutoComplete, string>> = {
+const autoCompleteAliases: Partial<
+  Record<NonNullable<RN.TextInputProps['autoComplete']>, string>
+> = {
   'birthdate-day': 'bday-day',
   'birthdate-full': 'bday',
   'birthdate-month': 'bday-month',
@@ -182,7 +185,7 @@ const TextInput = (
     textAlign
   } = props;
 
-  let submitBehavior: SubmitBehavior;
+  let submitBehavior: RN.SubmitBehavior;
   if (props.submitBehavior != null) {
     // For single line text inputs, `'newline'` is not a valid option
     submitBehavior =
