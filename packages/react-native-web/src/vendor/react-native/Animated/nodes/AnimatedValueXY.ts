@@ -9,7 +9,6 @@
 
 import invariant from 'invariant';
 
-import type { Nullable } from '../../../../types';
 import AnimatedValue from './AnimatedValue';
 import AnimatedWithChildren from './AnimatedWithChildren';
 

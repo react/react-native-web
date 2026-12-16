@@ -8,7 +8,7 @@
 import type * as RN from 'react-native';
 
 import type { StyleValue } from '../exports/StyleSheet/compiler/normalizeValue';
-import type { ColorValue, Nullable } from './index';
+import type { ColorValue } from './index';
 
 /**
  * Animations and transitions

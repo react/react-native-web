@@ -7,7 +7,6 @@
  * @format
  */
 
-import type { Nullable } from '../../../types';
 import { AnimatedEvent, attachNativeEvent } from './AnimatedEvent';
 import type { Numeric as AnimatedNumeric } from './AnimatedImplementation';
 import AnimatedImplementation from './AnimatedImplementation';
