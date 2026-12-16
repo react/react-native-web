@@ -44,7 +44,7 @@ prefersDarkQuery?.addEventListener('change', () => {
 const Appearance = {
   getColorScheme,
 
-  setColorScheme(colorScheme: RN.Appearance.ColorSchemeOverride): void {
+  setColorScheme(colorScheme) {
     if (canUseDOM) {
       const prevColorScheme = getColorScheme();
 
@@ -62,7 +62,7 @@ const Appearance = {
     }
   },
 
-  addChangeListener(listener: AppearanceListener): RN.EventSubscription {
+  addChangeListener(listener) {
     listeners.add(listener);
 
     return {
@@ -71,6 +71,6 @@ const Appearance = {
       }
     };
   }
-};
+} satisfies typeof RN.Appearance;
 
 export default Appearance;

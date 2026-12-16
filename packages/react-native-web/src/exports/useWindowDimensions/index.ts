@@ -36,6 +36,8 @@ function getServerSnapshot(): RN.DisplayMetrics {
   return canUseDOM ? hydrationWindow : Dimensions.get('window');
 }
 
-export default function useWindowDimensions(): RN.DisplayMetrics {
+function useWindowDimensions(): RN.DisplayMetrics {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
+
+export default useWindowDimensions satisfies typeof RN.useWindowDimensions;

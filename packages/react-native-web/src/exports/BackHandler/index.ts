@@ -6,19 +6,18 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-function emptyFunction() {}
+import type * as RN from 'react-native';
 
 const BackHandler = {
-  exitApp: emptyFunction,
-  addEventListener(): { remove: () => void } {
+  exitApp() {},
+  addEventListener() {
     console.error(
       'BackHandler is not supported on web and should not be used.'
     );
     return {
-      remove: emptyFunction
+      remove() {}
     };
-  },
-  removeEventListener: emptyFunction
-};
+  }
+} satisfies typeof RN.BackHandler;
 
 export default BackHandler;

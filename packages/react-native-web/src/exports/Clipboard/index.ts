@@ -8,9 +8,11 @@
 
 'use client';
 
+import type * as RN from 'react-native';
+
 let clipboardAvailable: boolean | undefined;
 
-export default class Clipboard {
+class Clipboard {
   static isAvailable(): boolean {
     if (clipboardAvailable === undefined) {
       clipboardAvailable =
@@ -59,3 +61,5 @@ export default class Clipboard {
     return success;
   }
 }
+
+export default Clipboard satisfies typeof RN.Clipboard;

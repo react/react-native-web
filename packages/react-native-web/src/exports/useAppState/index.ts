@@ -25,6 +25,8 @@ function getServerSnapshot(): RN.AppStateStatus {
   return 'active';
 }
 
-export default function useAppState(): RN.AppStateStatus {
+function useAppState(): RN.AppStateStatus {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
+
+export default useAppState satisfies typeof RN.useAppState;

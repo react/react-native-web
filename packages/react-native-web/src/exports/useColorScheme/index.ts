@@ -21,10 +21,12 @@ function getServerSnapshot(): RN.ColorSchemeName {
   return 'light';
 }
 
-export default function useColorScheme(): RN.ColorSchemeName {
+function useColorScheme(): RN.ColorSchemeName {
   return useSyncExternalStore(
     subscribe,
     Appearance.getColorScheme,
     getServerSnapshot
   );
 }
+
+export default useColorScheme satisfies typeof RN.useColorScheme;
