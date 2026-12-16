@@ -177,7 +177,7 @@ function getSheet(): { id: string; textContent: string } {
 type StyleProps = [string, Record<string, unknown> | null, string];
 
 export type StyleSheetOptions = {
-  writingDirection?: 'auto' | 'ltr' | 'rtl';
+  writingDirection?: RN.TextStyle['writingDirection'];
 };
 
 function resolve(styles?: Styles, options?: StyleSheetOptions): StyleProps {

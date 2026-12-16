@@ -44,7 +44,7 @@ export type SourceObject = {
    * `headers` is an object representing the HTTP headers to send along with the
    * request for a remote image.
    */
-  headers?: Record<string, string>;
+  headers?: RN.ImageURISource['headers'];
   /**
    * `method` is the HTTP Method to use. Defaults to GET if not specified.
    */

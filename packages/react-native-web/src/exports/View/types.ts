@@ -118,7 +118,7 @@ export type AccessibilityProps = {
   'aria-label'?: string;
   'aria-labelledby'?: string;
   'aria-level'?: number;
-  'aria-live'?: 'assertive' | 'off' | 'polite';
+  'aria-live'?: RN.ViewProps['aria-live'];
   'aria-modal'?: boolean;
   'aria-multiline'?: boolean;
   'aria-multiselectable'?: boolean;
@@ -145,7 +145,7 @@ export type AccessibilityProps = {
   accessibilityHint?: string;
   accessibilityLabel?: string;
   accessibilityLabelledBy?: string | Array<string>;
-  accessibilityLiveRegion?: 'assertive' | 'none' | 'polite';
+  accessibilityLiveRegion?: RN.ViewProps['accessibilityLiveRegion'];
   accessibilityRole?: string;
   accessibilityState?: RN.AccessibilityState;
   accessibilityValue?: RN.AccessibilityValue;

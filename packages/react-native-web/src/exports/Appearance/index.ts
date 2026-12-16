@@ -12,9 +12,9 @@ import type * as RN from 'react-native';
 
 import canUseDOM from '../../modules/canUseDom';
 
-type AppearanceListener = (preferences: {
-  colorScheme: RN.ColorSchemeName;
-}) => void;
+type AppearanceListener = (
+  preferences: RN.Appearance.AppearancePreferences
+) => void;
 
 const prefersDarkQuery: MediaQueryList | null =
   canUseDOM && typeof window.matchMedia === 'function'
@@ -44,9 +44,7 @@ prefersDarkQuery?.addEventListener('change', () => {
 const Appearance = {
   getColorScheme,
 
-  setColorScheme(
-    colorScheme: RN.ColorSchemeName | 'auto' | 'unspecified'
-  ): void {
+  setColorScheme(colorScheme: RN.Appearance.ColorSchemeOverride): void {
     if (canUseDOM) {
       const prevColorScheme = getColorScheme();
 
