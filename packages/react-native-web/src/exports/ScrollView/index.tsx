@@ -354,8 +354,9 @@ class ScrollView extends Component<ScrollViewProps> {
     deprecatedX?: number,
     deprecatedAnimated?: boolean
   ) => {
+    let x: number | undefined;
+    let y: number | undefined;
     let animated: boolean | undefined;
-    let x, y: number | undefined;
     if (typeof options === 'number') {
       console.warn(
         '`scrollTo(y, x, animated)` is deprecated. Use `scrollTo({x: 5, y: 5, ' +
