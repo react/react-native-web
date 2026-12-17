@@ -77,10 +77,10 @@ type ScrollViewProps = Props & {
 
 export type ScrollViewNode = HostNode & {
   getScrollResponder?: () => ScrollView;
+  getScrollableNode?: () => Nullable<ScrollViewNode>;
   getInnerViewNode?: () => Nullable<HostNode>;
   getInnerViewRef?: () => Nullable<HostNode>;
   getNativeScrollRef?: () => Nullable<ScrollViewNode>;
-  getScrollableNode?: () => Nullable<ScrollViewNode>;
   scrollTo: (
     options?: RN.ScrollViewScrollToOptions | number,
     deprecatedX?: number,
@@ -163,156 +163,6 @@ class ScrollView extends Component<ScrollViewProps> {
   private additionalScrollOffset!: number;
   private preventNegativeScrollOffset!: boolean;
 
-  private handleTouchStart = (e: TouchEvent<HTMLElement>) => {
-    this.isTouching = true;
-    this.props.onTouchStart?.(e);
-  };
-
-  private handleTouchEnd = (e: TouchEvent<HTMLElement>) => {
-    this.isTouching = e.nativeEvent.touches.length !== 0;
-    this.props.onTouchEnd?.(e);
-  };
-
-  private handleTouchCancel = (e: TouchEvent<HTMLElement>) => {
-    this.isTouching = false;
-    this.props.onTouchCancel?.(e);
-  };
-
-  private handleTouchMove = (e: TouchEvent<HTMLElement>) => {
-    const { onTouchMove, scrollEnabled = true } = this.props;
-    if (scrollEnabled) {
-      onTouchMove?.(e);
-    }
-  };
-
-  private handleWheel = (e: WheelEvent<HTMLElement>) => {
-    const { onWheel, scrollEnabled = true } = this.props;
-    if (scrollEnabled) {
-      onWheel?.(e);
-    }
-  };
-
-  private handleScrollShouldSetResponder = (): boolean => {
-    // Allow any event touch pass through if the default pan responder is disabled
-    if (this.props.disableScrollViewPanResponder === true) {
-      return false;
-    }
-    return this.isTouching;
-  };
-
-  private handleResponderGrant = (e: ResponderEvent) => {
-    this.observedScrollSinceBecomingResponder = false;
-    this.props.onResponderGrant?.(e);
-  };
-
-  private handleResponderTerminationRequest = (): boolean => {
-    return !this.observedScrollSinceBecomingResponder;
-  };
-
-  private handleResponderRelease = (e: ResponderEvent) => {
-    this.isTouching = e.nativeEvent.touches.length !== 0;
-    this.props.onResponderRelease?.(e);
-
-    // By default scroll views will unfocus a textField
-    // if another touch occurs outside of it
-    const { keyboardShouldPersistTaps } = this.props;
-    const keyboardNeverPersistTaps =
-      keyboardShouldPersistTaps == null ||
-      keyboardShouldPersistTaps === 'never';
-    const currentlyFocusedTextInput = TextInputState.currentlyFocusedField();
-    if (
-      keyboardNeverPersistTaps &&
-      currentlyFocusedTextInput != null &&
-      e.target !== currentlyFocusedTextInput &&
-      !this.observedScrollSinceBecomingResponder
-    ) {
-      this.props.onScrollResponderKeyboardDismissed?.(e);
-      TextInputState.blurTextInput(currentlyFocusedTextInput);
-    }
-  };
-
-  /**
-   * A helper function to scroll to a specific point in the scrollview.
-   *
-   * scrollResponderScrollTo(options: {x: number = 0; y: number = 0; animated: boolean = true})
-   */
-  private scrollResponderScrollTo = (
-    options?: RN.ScrollViewScrollToOptions
-  ) => {
-    const { x, y, animated } = options || emptyObject;
-    const node = this.getScrollableNode();
-    const left = x || 0;
-    const top = y || 0;
-    if (node != null) {
-      if (typeof node.scroll === 'function') {
-        node.scroll({ top, left, behavior: !animated ? 'auto' : 'smooth' });
-      } else {
-        node.scrollLeft = left;
-        node.scrollTop = top;
-      }
-    }
-  };
-
-  scrollResponderZoomTo = (): void => {
-    invariant(false, 'zoomToRect is not implemented');
-  };
-
-  /**
-   * This method should be used as the callback to onFocus in a TextInputs'
-   * parent view. Note that any module using this mixin needs to return
-   * the parent view's ref in getScrollViewRef() in order to use this method.
-   * @param {any} nodeHandle The TextInput node handle
-   * @param {number} additionalOffset The scroll view's top "contentInset".
-   *        Default is 0.
-   * @param {bool} preventNegativeScrolling Whether to allow pulling the content
-   *        down to make it meet the keyboard's top. Default is false.
-   */
-  scrollResponderScrollNativeHandleToKeyboard = (
-    nodeHandle: HTMLElement,
-    additionalOffset?: number,
-    preventNegativeScrollOffset?: boolean
-  ) => {
-    this.additionalScrollOffset = additionalOffset || 0;
-    this.preventNegativeScrollOffset = !!preventNegativeScrollOffset;
-
-    if (this.innerViewRef == null) {
-      return;
-    }
-
-    UIManager.measureLayout(
-      nodeHandle,
-      this.getInnerViewNode(),
-      handleMeasureError,
-      this.handleInputMeasure
-    );
-  };
-
-  private handleInputMeasure = (
-    left: number,
-    top: number,
-    width: number,
-    height: number
-  ) => {
-    const keyboardScreenY = Dimensions.get('window').height;
-
-    let scrollOffsetY =
-      top - keyboardScreenY + height + this.additionalScrollOffset;
-
-    // By default, this can scroll with negative offset, pulling the content
-    // down so that the target component's bottom meets the keyboard's top.
-    // If requested otherwise, cap the offset at 0 minimum to avoid content
-    // shifting down.
-    if (this.preventNegativeScrollOffset === true) {
-      scrollOffsetY = Math.max(0, scrollOffsetY);
-    }
-
-    this.scrollTo({ x: 0, y: scrollOffsetY, animated: true });
-    this.additionalScrollOffset = 0;
-    this.preventNegativeScrollOffset = false;
-  };
-
-  flashScrollIndicators = () => {};
-
   /**
    * Returns a reference to the underlying scroll responder, which supports
    * operations like `scrollTo`. All ScrollView-like components should
@@ -327,11 +177,11 @@ class ScrollView extends Component<ScrollViewProps> {
     return this.scrollNodeRef;
   };
 
-  getInnerViewRef = (): Nullable<HostNode> => {
+  getInnerViewNode = (): Nullable<HostNode> => {
     return this.innerViewRef;
   };
 
-  getInnerViewNode = (): Nullable<HostNode> => {
+  getInnerViewRef = (): Nullable<HostNode> => {
     return this.innerViewRef;
   };
 
@@ -396,6 +246,259 @@ class ScrollView extends Component<ScrollViewProps> {
     const x = horizontal ? scrollResponderNode.scrollWidth : 0;
     const y = horizontal ? 0 : scrollResponderNode.scrollHeight;
     this.scrollResponderScrollTo({ x, y, animated });
+  };
+
+  flashScrollIndicators = () => {};
+
+  scrollResponderZoomTo = (): void => {
+    invariant(false, 'zoomToRect is not implemented');
+  };
+
+  /**
+   * This method should be used as the callback to onFocus in a TextInputs'
+   * parent view. Note that any module using this mixin needs to return
+   * the parent view's ref in getScrollViewRef() in order to use this method.
+   * @param {any} nodeHandle The TextInput node handle
+   * @param {number} additionalOffset The scroll view's top "contentInset".
+   *        Default is 0.
+   * @param {bool} preventNegativeScrolling Whether to allow pulling the content
+   *        down to make it meet the keyboard's top. Default is false.
+   */
+  scrollResponderScrollNativeHandleToKeyboard = (
+    nodeHandle: HTMLElement,
+    additionalOffset?: number,
+    preventNegativeScrollOffset?: boolean
+  ) => {
+    this.additionalScrollOffset = additionalOffset || 0;
+    this.preventNegativeScrollOffset = !!preventNegativeScrollOffset;
+
+    if (this.innerViewRef == null) {
+      return;
+    }
+
+    UIManager.measureLayout(
+      nodeHandle,
+      this.getInnerViewNode(),
+      handleMeasureError,
+      this.handleInputMeasure
+    );
+  };
+
+  private handleInputMeasure = (
+    left: number,
+    top: number,
+    width: number,
+    height: number
+  ) => {
+    const keyboardScreenY = Dimensions.get('window').height;
+
+    let scrollOffsetY =
+      top - keyboardScreenY + height + this.additionalScrollOffset;
+
+    // By default, this can scroll with negative offset, pulling the content
+    // down so that the target component's bottom meets the keyboard's top.
+    // If requested otherwise, cap the offset at 0 minimum to avoid content
+    // shifting down.
+    if (this.preventNegativeScrollOffset === true) {
+      scrollOffsetY = Math.max(0, scrollOffsetY);
+    }
+
+    this.scrollTo({ x: 0, y: scrollOffsetY, animated: true });
+    this.additionalScrollOffset = 0;
+    this.preventNegativeScrollOffset = false;
+  };
+
+  /**
+   * A helper function to scroll to a specific point in the scrollview.
+   *
+   * scrollResponderScrollTo(options: {x: number = 0; y: number = 0; animated: boolean = true})
+   */
+  private scrollResponderScrollTo = (
+    options?: RN.ScrollViewScrollToOptions
+  ) => {
+    const { x, y, animated } = options || emptyObject;
+    const node = this.getScrollableNode();
+    const left = x || 0;
+    const top = y || 0;
+    if (node != null) {
+      if (typeof node.scroll === 'function') {
+        node.scroll({ top, left, behavior: !animated ? 'auto' : 'smooth' });
+      } else {
+        node.scrollLeft = left;
+        node.scrollTop = top;
+      }
+    }
+  };
+
+  private setInnerViewRef = (node: HostNode | null) => {
+    this.innerViewRef = node;
+  };
+
+  private setScrollNodeRef = (node: ScrollViewNode | null) => {
+    this.scrollNodeRef = node;
+    // ScrollView needs to add more methods to the hostNode in addition to those
+    // added by `setPlatformMethods`. This is temporarily until an API like
+    // `ScrollView.scrollTo(hostNode, { x, y })` is added to React Native.
+    if (node != null) {
+      node.getScrollResponder = this.getScrollResponder;
+      node.getScrollableNode = this.getScrollableNode;
+      node.getInnerViewNode = this.getInnerViewNode;
+      node.getInnerViewRef = this.getInnerViewRef;
+      node.getNativeScrollRef = this.getNativeScrollRef;
+      node.scrollTo = this.scrollTo;
+      node.scrollToEnd = this.scrollToEnd;
+      node.flashScrollIndicators = this.flashScrollIndicators;
+      node.scrollResponderZoomTo = this.scrollResponderZoomTo;
+      node.scrollResponderScrollNativeHandleToKeyboard =
+        this.scrollResponderScrollNativeHandleToKeyboard;
+    }
+    const cleanup = mergeRefs(this.props.forwardedRef)(node);
+    return () => {
+      this.scrollNodeRef = null;
+      cleanup();
+    };
+  };
+
+  private handleTouchCancel = (e: TouchEvent<HTMLElement>) => {
+    this.isTouching = false;
+    this.props.onTouchCancel?.(e);
+  };
+
+  private handleTouchEnd = (e: TouchEvent<HTMLElement>) => {
+    this.isTouching = e.nativeEvent.touches.length !== 0;
+    this.props.onTouchEnd?.(e);
+  };
+
+  private handleTouchMove = (e: TouchEvent<HTMLElement>) => {
+    const { onTouchMove, scrollEnabled = true } = this.props;
+    if (scrollEnabled) {
+      onTouchMove?.(e);
+    }
+  };
+
+  private handleTouchStart = (e: TouchEvent<HTMLElement>) => {
+    this.isTouching = true;
+    this.props.onTouchStart?.(e);
+  };
+
+  private handleWheel = (e: WheelEvent<HTMLElement>) => {
+    const { onWheel, scrollEnabled = true } = this.props;
+    if (scrollEnabled) {
+      onWheel?.(e);
+    }
+  };
+
+  private handleResponderGrant = (e: ResponderEvent) => {
+    this.observedScrollSinceBecomingResponder = false;
+    this.props.onResponderGrant?.(e);
+  };
+
+  private handleResponderRelease = (e: ResponderEvent) => {
+    this.isTouching = e.nativeEvent.touches.length !== 0;
+    this.props.onResponderRelease?.(e);
+
+    // By default scroll views will unfocus a textField
+    // if another touch occurs outside of it
+    const { keyboardShouldPersistTaps } = this.props;
+    const keyboardNeverPersistTaps =
+      keyboardShouldPersistTaps == null ||
+      keyboardShouldPersistTaps === 'never';
+    const currentlyFocusedTextInput = TextInputState.currentlyFocusedField();
+    if (
+      keyboardNeverPersistTaps &&
+      currentlyFocusedTextInput != null &&
+      e.target !== currentlyFocusedTextInput &&
+      !this.observedScrollSinceBecomingResponder
+    ) {
+      this.props.onScrollResponderKeyboardDismissed?.(e);
+      TextInputState.blurTextInput(currentlyFocusedTextInput);
+    }
+  };
+
+  private handleResponderTerminationRequest = (): boolean => {
+    return !this.observedScrollSinceBecomingResponder;
+  };
+
+  private handleScrollShouldSetResponder = (): boolean => {
+    // Allow any event touch pass through if the default pan responder is disabled
+    if (this.props.disableScrollViewPanResponder === true) {
+      return false;
+    }
+    return this.isTouching;
+  };
+
+  private handleNativeScroll = (e: UIEvent<HTMLElement>) => {
+    e.stopPropagation();
+    if (e.target === this.scrollNodeRef) {
+      // A scroll happened, so the scroll resets the scrollend timeout.
+      if (this.scrollTimeout != null) {
+        clearTimeout(this.scrollTimeout);
+      }
+      this.scrollTimeout = setTimeout(() => {
+        this.handleScrollEnd(e);
+      }, 100);
+      if (this.scrollState.isScrolling) {
+        // Scroll last tick may have changed, check if we need to notify
+        if (
+          shouldEmitScrollEvent(
+            this.scrollState.scrollLastTick,
+            this.props.scrollEventThrottle ?? 0
+          )
+        ) {
+          this.handleScrollTick(e);
+        }
+      } else {
+        // Weren't scrolling, so we must have just started
+        this.handleScrollStart(e);
+      }
+    }
+  };
+
+  private handleScroll = (e: ScrollEvent) => {
+    if (process.env.NODE_ENV !== 'production') {
+      if (this.props.onScroll && this.props.scrollEventThrottle == null) {
+        console.log(
+          'You specified `onScroll` on a <ScrollView> but not ' +
+            '`scrollEventThrottle`. You will only receive one event. ' +
+            'Using `16` you get all the events but be aware that it may ' +
+            "cause frame drops, use a bigger number if you don't need as " +
+            'much precision.'
+        );
+      }
+    }
+
+    if (this.props.keyboardDismissMode === 'on-drag') {
+      dismissKeyboard();
+    }
+
+    this.observedScrollSinceBecomingResponder = true;
+    this.props.onScroll?.(e);
+  };
+
+  private handleScrollEnd = (e: UIEvent<HTMLElement>) => {
+    this.scrollState.isScrolling = false;
+    if (this.scrollNodeRef != null) {
+      this.handleScroll(
+        normalizeScrollEvent(e as typeof e & { target: HTMLElement })
+      );
+    }
+  };
+
+  private handleScrollStart = (e: UIEvent<HTMLElement>) => {
+    this.scrollState.isScrolling = true;
+    this.handleScrollTick(e);
+  };
+
+  private handleScrollTick = (e: UIEvent<HTMLElement>) => {
+    this.scrollState.scrollLastTick = Date.now();
+    this.handleScroll(
+      normalizeScrollEvent(e as typeof e & { target: HTMLElement })
+    );
+  };
+
+  private handleContentOnLayout = (e: LayoutEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    this.props.onContentSizeChange?.(width, height);
   };
 
   render(): ReactNode {
@@ -516,109 +619,6 @@ class ScrollView extends Component<ScrollViewProps> {
       </View>
     );
   }
-
-  private handleContentOnLayout = (e: LayoutEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    this.props.onContentSizeChange?.(width, height);
-  };
-
-  private handleNativeScroll = (e: UIEvent<HTMLElement>) => {
-    e.stopPropagation();
-    if (e.target === this.scrollNodeRef) {
-      // A scroll happened, so the scroll resets the scrollend timeout.
-      if (this.scrollTimeout != null) {
-        clearTimeout(this.scrollTimeout);
-      }
-      this.scrollTimeout = setTimeout(() => {
-        this.handleScrollEnd(e);
-      }, 100);
-      if (this.scrollState.isScrolling) {
-        // Scroll last tick may have changed, check if we need to notify
-        if (
-          shouldEmitScrollEvent(
-            this.scrollState.scrollLastTick,
-            this.props.scrollEventThrottle ?? 0
-          )
-        ) {
-          this.handleScrollTick(e);
-        }
-      } else {
-        // Weren't scrolling, so we must have just started
-        this.handleScrollStart(e);
-      }
-    }
-  };
-
-  private handleScrollStart = (e: UIEvent<HTMLElement>) => {
-    this.scrollState.isScrolling = true;
-    this.handleScrollTick(e);
-  };
-
-  private handleScrollTick = (e: UIEvent<HTMLElement>) => {
-    this.scrollState.scrollLastTick = Date.now();
-    this.handleScroll(
-      normalizeScrollEvent(e as typeof e & { target: HTMLElement })
-    );
-  };
-
-  private handleScrollEnd = (e: UIEvent<HTMLElement>) => {
-    this.scrollState.isScrolling = false;
-    if (this.scrollNodeRef != null) {
-      this.handleScroll(
-        normalizeScrollEvent(e as typeof e & { target: HTMLElement })
-      );
-    }
-  };
-
-  private handleScroll = (e: ScrollEvent) => {
-    if (process.env.NODE_ENV !== 'production') {
-      if (this.props.onScroll && this.props.scrollEventThrottle == null) {
-        console.log(
-          'You specified `onScroll` on a <ScrollView> but not ' +
-            '`scrollEventThrottle`. You will only receive one event. ' +
-            'Using `16` you get all the events but be aware that it may ' +
-            "cause frame drops, use a bigger number if you don't need as " +
-            'much precision.'
-        );
-      }
-    }
-
-    if (this.props.keyboardDismissMode === 'on-drag') {
-      dismissKeyboard();
-    }
-
-    this.observedScrollSinceBecomingResponder = true;
-    this.props.onScroll?.(e);
-  };
-
-  private setInnerViewRef = (node: HostNode | null) => {
-    this.innerViewRef = node;
-  };
-
-  private setScrollNodeRef = (node: ScrollViewNode | null) => {
-    this.scrollNodeRef = node;
-    // ScrollView needs to add more methods to the hostNode in addition to those
-    // added by `setPlatformMethods`. This is temporarily until an API like
-    // `ScrollView.scrollTo(hostNode, { x, y })` is added to React Native.
-    if (node != null) {
-      node.getScrollResponder = this.getScrollResponder;
-      node.getInnerViewNode = this.getInnerViewNode;
-      node.getInnerViewRef = this.getInnerViewRef;
-      node.getNativeScrollRef = this.getNativeScrollRef;
-      node.getScrollableNode = this.getScrollableNode;
-      node.scrollTo = this.scrollTo;
-      node.scrollToEnd = this.scrollToEnd;
-      node.flashScrollIndicators = this.flashScrollIndicators;
-      node.scrollResponderZoomTo = this.scrollResponderZoomTo;
-      node.scrollResponderScrollNativeHandleToKeyboard =
-        this.scrollResponderScrollNativeHandleToKeyboard;
-    }
-    const cleanup = mergeRefs(this.props.forwardedRef)(node);
-    return () => {
-      this.scrollNodeRef = null;
-      cleanup();
-    };
-  };
 }
 
 const commonStyle = {
