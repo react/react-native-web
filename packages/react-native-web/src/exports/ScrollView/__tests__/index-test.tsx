@@ -109,6 +109,15 @@ describe('components/ScrollView', () => {
       expect(onScroll).toHaveBeenCalledTimes(1);
     });
 
+    test('clears the scroll end timer on unmount', () => {
+      const ref = createRef<ScrollViewNode>();
+      const { unmount } = render(<ScrollView ref={ref} />);
+      domEvent.scroll(ref.current);
+      expect(vi.getTimerCount()).toBe(1);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     test('is not called when descendant scrolls', () => {
       const onScroll = vi.fn();
       const ref = createRef<HTMLDivElement>();

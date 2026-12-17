@@ -502,6 +502,12 @@ class ScrollView extends Component<ScrollViewProps> {
     this.props.onContentSizeChange?.(width, height);
   };
 
+  componentWillUnmount() {
+    if (this.scrollTimeout != null) {
+      clearTimeout(this.scrollTimeout);
+    }
+  }
+
   render(): ReactNode {
     const {
       centerContent,
