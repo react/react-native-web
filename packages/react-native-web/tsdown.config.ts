@@ -16,7 +16,6 @@ export default defineConfig({
   platform: 'neutral',
   target: ['chrome96', 'firefox94', 'safari15.1', 'ios15.1'],
 
-  treeshake: false,
   dts: true,
   checks: { moduleLevelDirective: false },
 
