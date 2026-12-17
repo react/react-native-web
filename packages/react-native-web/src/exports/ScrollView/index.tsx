@@ -398,6 +398,7 @@ class ScrollView extends Component<ScrollViewProps> {
 
   render(): ReactNode {
     const {
+      centerContent,
       contentContainerStyle,
       horizontal,
       onContentSizeChange,
@@ -413,7 +414,6 @@ class ScrollView extends Component<ScrollViewProps> {
       onWheel,
       keyboardDismissMode,
       onScroll,
-      centerContent,
       scrollEventThrottle,
       /* oxlint-enable no-unused-vars */
       ...rest
