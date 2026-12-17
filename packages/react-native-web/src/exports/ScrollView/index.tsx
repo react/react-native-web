@@ -154,10 +154,10 @@ function createPreventableScrollHandler<T>(
 }
 
 class ScrollView extends Component<ScrollViewProps> {
-  _scrollNodeRef: Nullable<ScrollViewNode> = null;
-  _innerViewRef: Nullable<HostNode> = null;
-  _scrollState = { isScrolling: false, scrollLastTick: 0 };
-  _scrollTimeout: Nullable<number> = null;
+  private scrollNodeRef: Nullable<ScrollViewNode> = null;
+  private innerViewRef: Nullable<HostNode> = null;
+  private scrollState = { isScrolling: false, scrollLastTick: 0 };
+  private scrollTimeout: Nullable<number> = null;
 
   isTouching: boolean = false;
   // Reset to false every time becomes responder. This is used to:
@@ -169,22 +169,22 @@ class ScrollView extends Component<ScrollViewProps> {
   additionalScrollOffset!: number;
   preventNegativeScrollOffset!: boolean;
 
-  _handleTouchStart = (e: TouchEvent<HTMLElement>) => {
+  private handleTouchStart = (e: TouchEvent<HTMLElement>) => {
     this.isTouching = true;
     this.props.onTouchStart?.(e);
   };
 
-  _handleTouchEnd = (e: TouchEvent<HTMLElement>) => {
+  private handleTouchEnd = (e: TouchEvent<HTMLElement>) => {
     this.isTouching = e.nativeEvent.touches.length !== 0;
     this.props.onTouchEnd?.(e);
   };
 
-  _handleTouchCancel = (e: TouchEvent<HTMLElement>) => {
+  private handleTouchCancel = (e: TouchEvent<HTMLElement>) => {
     this.isTouching = false;
     this.props.onTouchCancel?.(e);
   };
 
-  _handleScrollShouldSetResponder = (): boolean => {
+  private handleScrollShouldSetResponder = (): boolean => {
     // Allow any event touch pass through if the default pan responder is disabled
     if (this.props.disableScrollViewPanResponder === true) {
       return false;
@@ -192,16 +192,16 @@ class ScrollView extends Component<ScrollViewProps> {
     return this.isTouching;
   };
 
-  _handleResponderGrant = (e: ResponderEvent) => {
+  private handleResponderGrant = (e: ResponderEvent) => {
     this.observedScrollSinceBecomingResponder = false;
     this.props.onResponderGrant?.(e);
   };
 
-  _handleResponderTerminationRequest = (): boolean => {
+  private handleResponderTerminationRequest = (): boolean => {
     return !this.observedScrollSinceBecomingResponder;
   };
 
-  _handleResponderRelease = (e: ResponderEvent) => {
+  private handleResponderRelease = (e: ResponderEvent) => {
     this.isTouching = e.nativeEvent.touches.length !== 0;
     this.props.onResponderRelease?.(e);
 
@@ -265,7 +265,7 @@ class ScrollView extends Component<ScrollViewProps> {
     this.additionalScrollOffset = additionalOffset || 0;
     this.preventNegativeScrollOffset = !!preventNegativeScrollOffset;
 
-    if (this._innerViewRef == null) {
+    if (this.innerViewRef == null) {
       return;
     }
 
@@ -273,11 +273,11 @@ class ScrollView extends Component<ScrollViewProps> {
       nodeHandle,
       this.getInnerViewNode(),
       handleMeasureError,
-      this._handleInputMeasure
+      this.handleInputMeasure
     );
   };
 
-  _handleInputMeasure = (
+  private handleInputMeasure = (
     left: number,
     top: number,
     width: number,
@@ -314,19 +314,19 @@ class ScrollView extends Component<ScrollViewProps> {
   };
 
   getScrollableNode = (): Nullable<ScrollViewNode> => {
-    return this._scrollNodeRef;
+    return this.scrollNodeRef;
   };
 
   getInnerViewRef = (): Nullable<HostNode> => {
-    return this._innerViewRef;
+    return this.innerViewRef;
   };
 
   getInnerViewNode = (): Nullable<HostNode> => {
-    return this._innerViewRef;
+    return this.innerViewRef;
   };
 
   getNativeScrollRef = (): Nullable<ScrollViewNode> => {
-    return this._scrollNodeRef;
+    return this.scrollNodeRef;
   };
 
   /**
@@ -424,7 +424,7 @@ class ScrollView extends Component<ScrollViewProps> {
     let contentSizeChangeProps: { onLayout?: (e: LayoutEvent) => void } = {};
     if (onContentSizeChange) {
       contentSizeChangeProps = {
-        onLayout: this._handleContentOnLayout
+        onLayout: this.handleContentOnLayout
       };
     }
 
@@ -460,7 +460,7 @@ class ScrollView extends Component<ScrollViewProps> {
         {...contentSizeChangeProps}
         children={children}
         collapsable={false}
-        ref={this._setInnerViewRef}
+        ref={this.setInnerViewRef}
         style={[
           horizontal && styles.contentContainerHorizontal,
           centerContent && styles.contentContainerCenterContent,
@@ -486,83 +486,83 @@ class ScrollView extends Component<ScrollViewProps> {
         !scrollEnabled && styles.scrollDisabled,
         hideScrollbar && styles.hideScrollbar
       ],
-      onTouchStart: this._handleTouchStart,
-      onTouchEnd: this._handleTouchEnd,
-      onTouchCancel: this._handleTouchCancel,
+      onTouchStart: this.handleTouchStart,
+      onTouchEnd: this.handleTouchEnd,
+      onTouchCancel: this.handleTouchCancel,
       onStartShouldSetResponder: stubFalse,
       onStartShouldSetResponderCapture: stubFalse,
-      onScrollShouldSetResponder: this._handleScrollShouldSetResponder,
-      onScroll: this._handleNativeScroll,
+      onScrollShouldSetResponder: this.handleScrollShouldSetResponder,
+      onScroll: this.handleNativeScroll,
       onTouchMove: createPreventableScrollHandler(scrollEnabled, onTouchMove),
       onWheel: createPreventableScrollHandler(scrollEnabled, onWheel),
-      onResponderGrant: this._handleResponderGrant,
-      onResponderTerminationRequest: this._handleResponderTerminationRequest,
-      onResponderRelease: this._handleResponderRelease,
+      onResponderGrant: this.handleResponderGrant,
+      onResponderTerminationRequest: this.handleResponderTerminationRequest,
+      onResponderRelease: this.handleResponderRelease,
       onResponderReject: noop
     };
 
     return (
-      <View {...props} ref={this._setScrollNodeRef}>
+      <View {...props} ref={this.setScrollNodeRef}>
         {refreshControl}
         {contentContainer}
       </View>
     );
   }
 
-  _handleContentOnLayout = (e: LayoutEvent) => {
+  private handleContentOnLayout = (e: LayoutEvent) => {
     const { width, height } = e.nativeEvent.layout;
     this.props.onContentSizeChange?.(width, height);
   };
 
-  _handleNativeScroll = (e: UIEvent<HTMLElement>) => {
+  private handleNativeScroll = (e: UIEvent<HTMLElement>) => {
     e.stopPropagation();
-    if (e.target === this._scrollNodeRef) {
+    if (e.target === this.scrollNodeRef) {
       // A scroll happened, so the scroll resets the scrollend timeout.
-      if (this._scrollTimeout != null) {
-        clearTimeout(this._scrollTimeout);
+      if (this.scrollTimeout != null) {
+        clearTimeout(this.scrollTimeout);
       }
-      this._scrollTimeout = setTimeout(() => {
-        this._handleScrollEnd(e);
+      this.scrollTimeout = setTimeout(() => {
+        this.handleScrollEnd(e);
       }, 100);
-      if (this._scrollState.isScrolling) {
+      if (this.scrollState.isScrolling) {
         // Scroll last tick may have changed, check if we need to notify
         if (
           shouldEmitScrollEvent(
-            this._scrollState.scrollLastTick,
+            this.scrollState.scrollLastTick,
             this.props.scrollEventThrottle ?? 0
           )
         ) {
-          this._handleScrollTick(e);
+          this.handleScrollTick(e);
         }
       } else {
         // Weren't scrolling, so we must have just started
-        this._handleScrollStart(e);
+        this.handleScrollStart(e);
       }
     }
   };
 
-  _handleScrollStart = (e: UIEvent<HTMLElement>) => {
-    this._scrollState.isScrolling = true;
-    this._handleScrollTick(e);
+  private handleScrollStart = (e: UIEvent<HTMLElement>) => {
+    this.scrollState.isScrolling = true;
+    this.handleScrollTick(e);
   };
 
-  _handleScrollTick = (e: UIEvent<HTMLElement>) => {
-    this._scrollState.scrollLastTick = Date.now();
-    this._handleScroll(
+  private handleScrollTick = (e: UIEvent<HTMLElement>) => {
+    this.scrollState.scrollLastTick = Date.now();
+    this.handleScroll(
       normalizeScrollEvent(e as typeof e & { target: HTMLElement })
     );
   };
 
-  _handleScrollEnd = (e: UIEvent<HTMLElement>) => {
-    this._scrollState.isScrolling = false;
-    if (this._scrollNodeRef != null) {
-      this._handleScroll(
+  private handleScrollEnd = (e: UIEvent<HTMLElement>) => {
+    this.scrollState.isScrolling = false;
+    if (this.scrollNodeRef != null) {
+      this.handleScroll(
         normalizeScrollEvent(e as typeof e & { target: HTMLElement })
       );
     }
   };
 
-  _handleScroll = (e: ScrollEvent) => {
+  private handleScroll = (e: ScrollEvent) => {
     if (process.env.NODE_ENV !== 'production') {
       if (this.props.onScroll && this.props.scrollEventThrottle == null) {
         console.log(
@@ -583,12 +583,12 @@ class ScrollView extends Component<ScrollViewProps> {
     this.props.onScroll?.(e);
   };
 
-  _setInnerViewRef = (node: HostNode | null) => {
-    this._innerViewRef = node;
+  private setInnerViewRef = (node: HostNode | null) => {
+    this.innerViewRef = node;
   };
 
-  _setScrollNodeRef = (node: ScrollViewNode | null) => {
-    this._scrollNodeRef = node;
+  private setScrollNodeRef = (node: ScrollViewNode | null) => {
+    this.scrollNodeRef = node;
     // ScrollView needs to add more methods to the hostNode in addition to those
     // added by `setPlatformMethods`. This is temporarily until an API like
     // `ScrollView.scrollTo(hostNode, { x, y })` is added to React Native.
@@ -607,7 +607,7 @@ class ScrollView extends Component<ScrollViewProps> {
     }
     const cleanup = mergeRefs(this.props.forwardedRef)(node);
     return () => {
-      this._scrollNodeRef = null;
+      this.scrollNodeRef = null;
       cleanup();
     };
   };
