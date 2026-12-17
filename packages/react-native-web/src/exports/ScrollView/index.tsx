@@ -62,7 +62,8 @@ export type Props = Omit<ViewProps, 'onScroll'> & {
   showsHorizontalScrollIndicator?: boolean;
   showsVerticalScrollIndicator?: boolean;
   stickyHeaderIndices?: Array<number>;
-  keyboardShouldPersistTaps?: 'always' | 'handled' | 'never' | boolean;
+  // TODO: remove boolean values in 0.23
+  keyboardShouldPersistTaps?: 'never' | 'always' | 'handled' | boolean;
   onMomentumScrollBegin?: (e: NativeScrollEvent) => void;
   onMomentumScrollEnd?: (e: NativeScrollEvent) => void;
   onScrollBeginDrag?: (e: NativeScrollEvent) => void;
