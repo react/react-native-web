@@ -139,6 +139,24 @@ describe('components/ScrollView', () => {
       expect(ref).toHaveBeenCalledOnce();
     });
 
+    test('calls the cleanup returned by a callback ref on unmount', () => {
+      const cleanup = vi.fn();
+      const ref = vi.fn(() => cleanup);
+      const { unmount } = render(<ScrollView ref={ref} />);
+      expect(ref).toHaveBeenCalledOnce();
+      unmount();
+      expect(cleanup).toHaveBeenCalledOnce();
+      expect(ref).toHaveBeenCalledOnce();
+    });
+
+    test('is reset on unmount', () => {
+      const ref = createRef<ScrollViewNode>();
+      const { unmount } = render(<ScrollView ref={ref} />);
+      expect(ref.current).not.toBeNull();
+      unmount();
+      expect(ref.current).toBeNull();
+    });
+
     test('node has imperative methods', () => {
       const ref = createRef<ScrollViewNode>();
       render(<ScrollView ref={ref} />);

@@ -469,8 +469,11 @@ class ScrollView extends Component<ScrollViewProps> {
       node.scrollResponderScrollNativeHandleToKeyboard =
         this.scrollResponderScrollNativeHandleToKeyboard;
     }
-    const ref = mergeRefs(this.props.forwardedRef);
-    ref(node);
+    const cleanup = mergeRefs(this.props.forwardedRef)(node);
+    return () => {
+      this._scrollNodeRef = null;
+      cleanup();
+    };
   };
 }
 
