@@ -152,15 +152,15 @@ class ScrollView extends Component<ScrollViewProps> {
   private scrollState = { isScrolling: false, scrollLastTick: 0 };
   private scrollTimeout: Nullable<number> = null;
 
-  isTouching: boolean = false;
+  private isTouching: boolean = false;
   // Reset to false every time becomes responder. This is used to:
   // - Determine if the scroll view has been scrolled and therefore should
   // refuse to give up its responder lock.
   // - Determine if releasing should dismiss the keyboard when we are in
   // tap-to-dismiss mode (keyboardShouldPersistTaps is unset, false or 'never').
-  observedScrollSinceBecomingResponder: boolean = false;
-  additionalScrollOffset!: number;
-  preventNegativeScrollOffset!: boolean;
+  private observedScrollSinceBecomingResponder: boolean = false;
+  private additionalScrollOffset!: number;
+  private preventNegativeScrollOffset!: boolean;
 
   private handleTouchStart = (e: TouchEvent<HTMLElement>) => {
     this.isTouching = true;
@@ -235,7 +235,9 @@ class ScrollView extends Component<ScrollViewProps> {
    *
    * scrollResponderScrollTo(options: {x: number = 0; y: number = 0; animated: boolean = true})
    */
-  scrollResponderScrollTo = (options?: RN.ScrollViewScrollToOptions) => {
+  private scrollResponderScrollTo = (
+    options?: RN.ScrollViewScrollToOptions
+  ) => {
     const { x, y, animated } = options || emptyObject;
     const node = this.getScrollableNode();
     const left = x || 0;
