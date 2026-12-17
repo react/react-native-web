@@ -148,12 +148,12 @@ function shouldEmitScrollEvent(lastTick: number, eventThrottle: number) {
 }
 
 class ScrollView extends Component<ScrollViewProps> {
-  private scrollNodeRef: Nullable<ScrollViewNode> = null;
   private innerViewRef: Nullable<HostNode> = null;
+  private isTouching: boolean = false;
+  private scrollNodeRef: Nullable<ScrollViewNode> = null;
   private scrollState = { isScrolling: false, scrollLastTick: 0 };
   private scrollTimeout: Nullable<number> = null;
 
-  private isTouching: boolean = false;
   // Reset to false every time becomes responder. This is used to:
   // - Determine if the scroll view has been scrolled and therefore should
   // refuse to give up its responder lock.
@@ -354,7 +354,8 @@ class ScrollView extends Component<ScrollViewProps> {
     deprecatedX?: number,
     deprecatedAnimated?: boolean
   ) => {
-    let x, y, animated;
+    let animated: boolean | undefined;
+    let x, y: number | undefined;
     if (typeof options === 'number') {
       console.warn(
         '`scrollTo(y, x, animated)` is deprecated. Use `scrollTo({x: 5, y: 5, ' +
@@ -420,10 +421,12 @@ class ScrollView extends Component<ScrollViewProps> {
     } = this.props;
 
     if (process.env.NODE_ENV !== 'production' && this.props.style) {
-      const style = StyleSheet.flatten(this.props.style);
+      const flatStyle = StyleSheet.flatten(this.props.style);
+
       const childLayoutProps = ['alignItems', 'justifyContent'].filter(
-        (prop) => style?.[prop] !== undefined
+        (prop) => flatStyle[prop] !== undefined
       );
+
       invariant(
         childLayoutProps.length === 0,
         `ScrollView child layout (${JSON.stringify(childLayoutProps)}) ` +
@@ -431,22 +434,21 @@ class ScrollView extends Component<ScrollViewProps> {
       );
     }
 
-    let contentSizeChangeProps: { onLayout?: (e: LayoutEvent) => void } = {};
-    if (onContentSizeChange) {
-      contentSizeChangeProps = {
-        onLayout: this.handleContentOnLayout
-      };
-    }
-
     const hasStickyHeaderIndices =
       !horizontal && Array.isArray(stickyHeaderIndices);
-    const children =
+
+    const hideScrollbar =
+      showsHorizontalScrollIndicator === false ||
+      showsVerticalScrollIndicator === false;
+
+    const wrappedChildren =
       hasStickyHeaderIndices || pagingEnabled
         ? Children.map(this.props.children, (child, i) => {
             const isSticky =
               hasStickyHeaderIndices &&
               stickyHeaderIndices != null &&
               stickyHeaderIndices.indexOf(i) > -1;
+
             if (child != null && (isSticky || pagingEnabled)) {
               return (
                 <View
@@ -467,52 +469,47 @@ class ScrollView extends Component<ScrollViewProps> {
 
     const contentContainer = (
       <View
-        {...contentSizeChangeProps}
-        children={children}
         collapsable={false}
+        onLayout={onContentSizeChange ? this.handleContentOnLayout : undefined}
         ref={this.setInnerViewRef}
         style={[
           horizontal && styles.contentContainerHorizontal,
           centerContent && styles.contentContainerCenterContent,
           contentContainerStyle
         ]}
-      />
+      >
+        {wrappedChildren}
+      </View>
     );
 
-    const baseStyle = horizontal ? styles.baseHorizontal : styles.baseVertical;
-    const pagingEnabledStyle = horizontal
-      ? styles.pagingEnabledHorizontal
-      : styles.pagingEnabledVertical;
-    const hideScrollbar =
-      showsHorizontalScrollIndicator === false ||
-      showsVerticalScrollIndicator === false;
-
-    const props = {
-      ...rest,
-      style: [
-        baseStyle,
-        pagingEnabled && pagingEnabledStyle,
-        this.props.style,
-        !scrollEnabled && styles.scrollDisabled,
-        hideScrollbar && styles.hideScrollbar
-      ],
-      onTouchStart: this.handleTouchStart,
-      onTouchEnd: this.handleTouchEnd,
-      onTouchCancel: this.handleTouchCancel,
-      onStartShouldSetResponder: stubFalse,
-      onStartShouldSetResponderCapture: stubFalse,
-      onScrollShouldSetResponder: this.handleScrollShouldSetResponder,
-      onScroll: this.handleNativeScroll,
-      onTouchMove: this.handleTouchMove,
-      onWheel: this.handleWheel,
-      onResponderGrant: this.handleResponderGrant,
-      onResponderTerminationRequest: this.handleResponderTerminationRequest,
-      onResponderRelease: this.handleResponderRelease,
-      onResponderReject: noop
-    };
-
     return (
-      <View {...props} ref={this.setScrollNodeRef}>
+      <View
+        {...rest}
+        ref={this.setScrollNodeRef}
+        onResponderGrant={this.handleResponderGrant}
+        onResponderReject={noop}
+        onResponderRelease={this.handleResponderRelease}
+        onResponderTerminationRequest={this.handleResponderTerminationRequest}
+        onScroll={this.handleNativeScroll}
+        onScrollShouldSetResponder={this.handleScrollShouldSetResponder}
+        onStartShouldSetResponder={stubFalse}
+        onStartShouldSetResponderCapture={stubFalse}
+        onTouchCancel={this.handleTouchCancel}
+        onTouchEnd={this.handleTouchEnd}
+        onTouchMove={this.handleTouchMove}
+        onTouchStart={this.handleTouchStart}
+        onWheel={this.handleWheel}
+        style={[
+          horizontal ? styles.baseHorizontal : styles.baseVertical,
+          pagingEnabled &&
+            (horizontal
+              ? styles.pagingEnabledHorizontal
+              : styles.pagingEnabledVertical),
+          this.props.style,
+          !scrollEnabled && styles.scrollDisabled,
+          hideScrollbar && styles.hideScrollbar
+        ]}
+      >
         {refreshControl}
         {contentContainer}
       </View>
