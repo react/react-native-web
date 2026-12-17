@@ -3,10 +3,11 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 type Props = {
   children?: ReactNode;
+  scrollable?: boolean;
   title: string;
 };
 
-export default function Example(props: Props) {
+export default function Example({ children, scrollable = true, title }: Props) {
   return (
     <View style={styles.root}>
       <View style={styles.header}>
@@ -24,12 +25,16 @@ export default function Example(props: Props) {
           </svg>
         </Text>
         <Text role="heading" style={styles.title}>
-          {props.title}
+          {title}
         </Text>
       </View>
-      <ScrollView contentContainerStyle={styles.container}>
-        {props.children}
-      </ScrollView>
+      {scrollable ? (
+        <ScrollView contentContainerStyle={styles.container}>
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={styles.container}>{children}</View>
+      )}
     </View>
   );
 }
@@ -61,7 +66,6 @@ const styles = StyleSheet.create({
   },
   container: {
     alignItems: 'center',
-    flex: 1,
-    overflowY: 'scroll'
+    flex: 1
   }
 });

@@ -60,7 +60,7 @@ export default function NestedListsPage() {
   };
 
   return (
-    <Example title="Nested lists">
+    <Example scrollable={false} title="Nested lists">
       <View style={styles.options}>
         <Option
           label="Outer (vertical) scroll enabled"

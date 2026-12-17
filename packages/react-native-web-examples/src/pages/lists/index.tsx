@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
 
 export default function ListsPage() {
   return (
-    <Example title="Lists">
+    <Example scrollable={false} title="Lists">
       <SingleColumnExample />
     </Example>
   );

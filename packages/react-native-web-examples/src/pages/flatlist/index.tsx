@@ -100,7 +100,7 @@ const renderExampleItem: ListRenderItem<{ type: string }> = ({ item }) => {
 
 export default function FlatListPage() {
   return (
-    <Example title="FlatList">
+    <Example scrollable={false} title="FlatList">
       <FlatList
         ListFooterComponent={
           <Text style={styles.allExamplesFooter}>

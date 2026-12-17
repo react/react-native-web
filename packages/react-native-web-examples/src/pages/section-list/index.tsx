@@ -74,7 +74,7 @@ function renderSectionFooter({
 
 export default function SectionListPage() {
   return (
-    <Example title="SectionList">
+    <Example scrollable={false} title="SectionList">
       <SectionList
         ListFooterComponent={
           <Text style={styles.examplesFooter}>
