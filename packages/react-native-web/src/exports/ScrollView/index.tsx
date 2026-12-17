@@ -14,6 +14,7 @@ import {
   type Ref,
   type TouchEvent,
   type UIEvent,
+  type WheelEvent,
   Children,
   Component
 } from 'react';
@@ -140,19 +141,6 @@ function shouldEmitScrollEvent(lastTick: number, eventThrottle: number) {
   return eventThrottle > 0 && timeSinceLastTick >= eventThrottle;
 }
 
-function createPreventableScrollHandler<T>(
-  scrollEnabled: boolean,
-  handler: Nullable<(e: T) => void>
-): (e: T) => void {
-  return (e: T) => {
-    if (scrollEnabled) {
-      if (handler) {
-        handler(e);
-      }
-    }
-  };
-}
-
 class ScrollView extends Component<ScrollViewProps> {
   private scrollNodeRef: Nullable<ScrollViewNode> = null;
   private innerViewRef: Nullable<HostNode> = null;
@@ -182,6 +170,20 @@ class ScrollView extends Component<ScrollViewProps> {
   private handleTouchCancel = (e: TouchEvent<HTMLElement>) => {
     this.isTouching = false;
     this.props.onTouchCancel?.(e);
+  };
+
+  private handleTouchMove = (e: TouchEvent<HTMLElement>) => {
+    const { onTouchMove, scrollEnabled = true } = this.props;
+    if (scrollEnabled) {
+      onTouchMove?.(e);
+    }
+  };
+
+  private handleWheel = (e: WheelEvent<HTMLElement>) => {
+    const { onWheel, scrollEnabled = true } = this.props;
+    if (scrollEnabled) {
+      onWheel?.(e);
+    }
   };
 
   private handleScrollShouldSetResponder = (): boolean => {
@@ -394,13 +396,13 @@ class ScrollView extends Component<ScrollViewProps> {
       refreshControl,
       stickyHeaderIndices,
       pagingEnabled,
-      onTouchMove,
-      onWheel,
       scrollEnabled = true,
       showsHorizontalScrollIndicator,
       showsVerticalScrollIndicator,
       /* oxlint-disable no-unused-vars */
       forwardedRef,
+      onTouchMove,
+      onWheel,
       keyboardDismissMode,
       onScroll,
       centerContent,
@@ -493,8 +495,8 @@ class ScrollView extends Component<ScrollViewProps> {
       onStartShouldSetResponderCapture: stubFalse,
       onScrollShouldSetResponder: this.handleScrollShouldSetResponder,
       onScroll: this.handleNativeScroll,
-      onTouchMove: createPreventableScrollHandler(scrollEnabled, onTouchMove),
-      onWheel: createPreventableScrollHandler(scrollEnabled, onWheel),
+      onTouchMove: this.handleTouchMove,
+      onWheel: this.handleWheel,
       onResponderGrant: this.handleResponderGrant,
       onResponderTerminationRequest: this.handleResponderTerminationRequest,
       onResponderRelease: this.handleResponderRelease,
