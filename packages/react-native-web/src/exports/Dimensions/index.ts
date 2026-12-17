@@ -43,55 +43,71 @@ const emitter = new EventEmitter<{ change: [DimensionsValue] }>();
 
 let shouldInit = canUseDOM;
 
-function update() {
-  if (!canUseDOM) {
-    return;
-  }
-
-  const win = window;
-  let height;
-  let width;
-
-  /**
-   * iOS does not update viewport dimensions on keyboard open/close.
-   * window.visualViewport(https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport)
-   * is used instead of document.documentElement.clientHeight (which remains as a fallback)
-   */
-  if (win.visualViewport) {
-    const visualViewport = win.visualViewport;
-    /**
-     * We are multiplying by scale because height and width from visual viewport
-     * also react to pinch zoom, and become smaller when zoomed. But it is not desired
-     * behaviour, since originally documentElement client height and width were used,
-     * and they do not react to pinch zoom.
-     */
-    height = Math.round(visualViewport.height * visualViewport.scale);
-    width = Math.round(visualViewport.width * visualViewport.scale);
-  } else {
-    const docEl = win.document.documentElement;
-    height = docEl.clientHeight;
-    width = docEl.clientWidth;
-  }
-
-  dimensions = {
-    window: {
-      fontScale: 1,
-      height,
-      scale: win.devicePixelRatio || 1,
-      width
-    },
-    screen: {
-      fontScale: 1,
-      height: win.screen.height,
-      scale: win.devicePixelRatio || 1,
-      width: win.screen.width
-    }
-  };
+function isEqual(a: RN.DisplayMetrics, b: RN.DisplayMetrics) {
+  return (
+    a.width === b.width &&
+    a.height === b.height &&
+    a.scale === b.scale &&
+    a.fontScale === b.fontScale
+  );
 }
 
-function handleResize() {
-  update();
-  emitter.emit('change', dimensions);
+function update(): boolean {
+  if (!canUseDOM) {
+    return false;
+  }
+
+  const documentElement = window.document.documentElement;
+  const visualViewport = window.visualViewport;
+
+  let height = documentElement.clientHeight;
+  const width = documentElement.clientWidth;
+
+  // The keyboard only shrinks the visual viewport height, while pinch zoom
+  // shrinks both sides by the same factor
+  if (visualViewport != null && visualViewport.width >= 1) {
+    const { height: viewportHeight, width: viewportWidth } = visualViewport;
+
+    // iOS rounds the visual viewport to integers. Only shrink past that error,
+    // as zooming out below the page grows the height more than the width
+    const max = ((viewportHeight + 0.5) * width) / (viewportWidth - 0.5);
+
+    if (height > max) {
+      // clientWidth is rounded, so a fractional width alone is not a zoom
+      const zoom =
+        Math.round(viewportWidth) === width ? 1 : width / viewportWidth;
+
+      height = Math.round(viewportHeight * zoom);
+    }
+  }
+
+  const nextWindow: RN.DisplayMetrics = {
+    fontScale: 1,
+    height,
+    scale: window.devicePixelRatio || 1,
+    width
+  };
+  const nextScreen: RN.DisplayMetrics = {
+    fontScale: 1,
+    height: window.screen.height,
+    scale: window.devicePixelRatio || 1,
+    width: window.screen.width
+  };
+
+  const windowChanged = !isEqual(dimensions.window, nextWindow);
+  const screenChanged = !isEqual(dimensions.screen, nextScreen);
+
+  if (windowChanged || screenChanged) {
+    // Keep unchanged objects, so useWindowDimensions does not re-render
+    dimensions = {
+      window: windowChanged ? nextWindow : dimensions.window,
+      screen: screenChanged ? nextScreen : dimensions.screen
+    };
+
+    return true;
+  } else {
+    return false;
+  }
 }
 
 export default class Dimensions {
@@ -134,10 +150,16 @@ export default class Dimensions {
   }
 }
 
+function onResize() {
+  if (update()) {
+    emitter.emit('change', dimensions);
+  }
+}
+
 if (canUseDOM) {
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', handleResize, false);
+    window.visualViewport.addEventListener('resize', onResize, false);
   } else {
-    window.addEventListener('resize', handleResize, false);
+    window.addEventListener('resize', onResize, false);
   }
 }
