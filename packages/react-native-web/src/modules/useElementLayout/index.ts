@@ -71,6 +71,10 @@ export default function useElementLayout(
     const node = onLayout != null ? ref.current : null;
     const observedNode = observedNodeRef.current;
 
+    if (node != null) {
+      node[DOM_LAYOUT_HANDLER_NAME] = onLayout;
+    }
+
     if (node !== observedNode) {
       if (observedNode != null) {
         unobserveNode(observer, observedNode);
@@ -79,10 +83,6 @@ export default function useElementLayout(
         observer?.observe(node);
       }
       observedNodeRef.current = node;
-    }
-
-    if (node != null) {
-      node[DOM_LAYOUT_HANDLER_NAME] = onLayout;
     }
   });
 

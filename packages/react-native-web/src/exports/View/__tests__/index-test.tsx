@@ -13,8 +13,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import View from '../';
 import type { HostNode } from '../../../types';
 
-// useElementLayout creates its observer once, the first time a component with
-// 'onLayout' renders, so the stub must be set before any test renders one
+// useElementLayout creates its observer once, the first time a View renders,
+// so the stub must be set before any test renders one
 const resizeObserver = vi.hoisted(() => {
   const observe = vi.fn<(node: Element) => void>();
   const unobserve = vi.fn<(node: Element) => void>();
@@ -270,6 +270,11 @@ describe('components/View', () => {
   });
 
   describe('prop "onLayout"', () => {
+    beforeEach(() => {
+      resizeObserver.observe.mockClear();
+      resizeObserver.unobserve.mockClear();
+    });
+
     test('observes the new node when the host element is replaced', () => {
       const ref = createRef<HostNode & { __reactLayoutHandler?: unknown }>();
       const onLayout = vi.fn();

@@ -435,6 +435,8 @@ describe('components/Text', () => {
     });
 
     test('is not called again when a "numberOfLines" change keeps the lines', async () => {
+      vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(75);
+
       const onTextLayout = vi.fn();
 
       const { rerender } = render(
@@ -455,6 +457,14 @@ describe('components/Text', () => {
       resize();
 
       expect(onTextLayout).toHaveBeenCalledOnce();
+
+      const event = onTextLayout.mock.calls[0]?.[0];
+      assert(event != null);
+
+      expect(event.nativeEvent.lines).toEqual([
+        expect.objectContaining({ text: 'Hello ' }),
+        expect.objectContaining({ text: 'world' })
+      ]);
     });
 
     test('is called for the new element when "href" is set', () => {
