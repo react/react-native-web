@@ -31,6 +31,7 @@ import StyleSheet from '../StyleSheet';
 import UIManager from '../UIManager';
 import View from '../View';
 import type { ViewProps, ViewStyle } from '../View/types';
+import ScrollViewContext, { HORIZONTAL, VERTICAL } from './ScrollViewContext';
 
 export type ScrollEvent = {
   readonly nativeEvent: {
@@ -582,7 +583,9 @@ class ScrollView extends Component<ScrollViewProps> {
           contentContainerStyle
         ]}
       >
-        {wrappedChildren}
+        <ScrollViewContext.Provider value={horizontal ? HORIZONTAL : VERTICAL}>
+          {wrappedChildren}
+        </ScrollViewContext.Provider>
       </View>
     );
 
@@ -686,5 +689,6 @@ const ForwardedScrollView = (
 };
 
 ForwardedScrollView.displayName = 'ScrollView';
+ForwardedScrollView.Context = ScrollViewContext;
 
 export default ForwardedScrollView;
