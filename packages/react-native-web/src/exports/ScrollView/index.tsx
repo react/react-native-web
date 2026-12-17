@@ -514,18 +514,18 @@ class ScrollView extends Component<ScrollViewProps> {
       contentContainerStyle,
       horizontal,
       onContentSizeChange,
-      refreshControl,
-      stickyHeaderIndices,
       pagingEnabled,
+      refreshControl,
       scrollEnabled = true,
       showsHorizontalScrollIndicator,
       showsVerticalScrollIndicator,
+      stickyHeaderIndices,
       /* oxlint-disable no-unused-vars */
       forwardedRef,
-      onTouchMove,
-      onWheel,
       keyboardDismissMode,
       onScroll,
+      onTouchMove,
+      onWheel,
       scrollEventThrottle,
       /* oxlint-enable no-unused-vars */
       ...rest
