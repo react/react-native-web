@@ -18,11 +18,9 @@ function setRef<T>(
   }
   if (typeof ref === 'function') {
     const cleanup = ref(node);
-
     if (typeof cleanup === 'function') {
       return cleanup;
     }
-
     return () => {
       ref(null);
     };
