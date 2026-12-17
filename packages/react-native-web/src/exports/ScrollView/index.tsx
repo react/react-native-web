@@ -80,6 +80,11 @@ export type ScrollViewNode = HostNode & {
   getInnerViewRef?: () => Nullable<HostNode>;
   getNativeScrollRef?: () => Nullable<ScrollViewNode>;
   getScrollableNode?: () => Nullable<ScrollViewNode>;
+  scrollTo: (
+    options?: RN.ScrollViewScrollToOptions | number,
+    deprecatedX?: number,
+    deprecatedAnimated?: boolean
+  ) => void;
   scrollToEnd?: (options?: { animated?: boolean }) => void;
   flashScrollIndicators?: () => void;
   scrollResponderZoomTo?: () => void;
@@ -600,7 +605,7 @@ class ScrollView extends Component<ScrollViewProps> {
       node.getInnerViewRef = this.getInnerViewRef;
       node.getNativeScrollRef = this.getNativeScrollRef;
       node.getScrollableNode = this.getScrollableNode;
-      (node as { scrollTo: ScrollView['scrollTo'] }).scrollTo = this.scrollTo;
+      node.scrollTo = this.scrollTo;
       node.scrollToEnd = this.scrollToEnd;
       node.flashScrollIndicators = this.flashScrollIndicators;
       node.scrollResponderZoomTo = this.scrollResponderZoomTo;
