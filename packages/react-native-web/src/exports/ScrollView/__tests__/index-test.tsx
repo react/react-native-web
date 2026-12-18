@@ -4,6 +4,7 @@ import { type ComponentRef, createRef } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
 import ScrollView, { type ScrollViewNode } from '../';
+import FlatList from '../../FlatList';
 import TextInput from '../../TextInput';
 import View from '../../View';
 
@@ -21,6 +22,45 @@ describe('components/ScrollView', () => {
         <ScrollView centerContent style={{ backgroundColor: 'blue' }} />
       );
       expect(container.firstChild).toMatchSnapshot();
+    });
+  });
+
+  describe('nested VirtualizedList warning', () => {
+    const data = [{ key: 'a' }, { key: 'b' }];
+    const renderItem = () => <View />;
+
+    const nestingWarning = expect.stringContaining(
+      'VirtualizedLists should never be nested inside plain ScrollViews'
+    );
+
+    test('fires for a list with the same orientation', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      render(
+        <ScrollView>
+          <FlatList data={data} renderItem={renderItem} />
+        </ScrollView>
+      );
+      expect(console.error).toHaveBeenCalledWith(nestingWarning);
+    });
+
+    test('does not fire for a list with the opposite orientation', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      render(
+        <ScrollView>
+          <FlatList data={data} horizontal renderItem={renderItem} />
+        </ScrollView>
+      );
+      expect(console.error).not.toHaveBeenCalledWith(nestingWarning);
+    });
+
+    test('does not fire for a list with "scrollEnabled" set to false', () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      render(
+        <ScrollView>
+          <FlatList data={data} renderItem={renderItem} scrollEnabled={false} />
+        </ScrollView>
+      );
+      expect(console.error).not.toHaveBeenCalledWith(nestingWarning);
     });
   });
 
