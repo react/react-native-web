@@ -20,6 +20,8 @@ import {
 } from 'react';
 import type * as RN from 'react-native';
 
+import { VirtualizedListContextResetter } from '../../vendor/react-native/VirtualizedList/VirtualizedListContext';
+import ScrollViewContext from '../ScrollView/ScrollViewContext';
 import type View from '../View';
 import type { ViewProps } from '../View';
 import ModalAnimation from './ModalAnimation';
@@ -135,7 +137,11 @@ const Modal = (props: ModalProps): ReactNode => {
             onRequestClose={onRequestClose}
             transparent={transparent}
           >
-            {children}
+            <VirtualizedListContextResetter>
+              <ScrollViewContext.Provider value={null}>
+                {children}
+              </ScrollViewContext.Provider>
+            </VirtualizedListContextResetter>
           </ModalContent>
         </ModalFocusTrap>
       </ModalAnimation>

@@ -10,6 +10,9 @@ import { StrictMode, useEffect, useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
 import Modal from '..';
+import FlatList from '../../FlatList';
+import ScrollView from '../../ScrollView';
+import View from '../../View';
 import ModalPortal from '../ModalPortal';
 
 describe('components/Modal', () => {
@@ -684,6 +687,43 @@ describe('components/Modal', () => {
     ) as HTMLElement;
     outsideElement.focus();
     expect(document.activeElement).toBe(outsideElement);
+  });
+
+  test('a list inside a modal inside a ScrollView does not warn about nesting', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    render(
+      <ScrollView>
+        <Modal visible>
+          <FlatList data={[{ key: 'a' }]} renderItem={() => <View />} />
+        </Modal>
+      </ScrollView>
+    );
+
+    expect(console.error).not.toHaveBeenCalledWith(
+      expect.stringContaining(
+        'VirtualizedLists should never be nested inside plain ScrollViews'
+      )
+    );
+  });
+
+  test('a list inside a modal inside a list is not nested in the outer list', () => {
+    const { getByTestId } = render(
+      <FlatList
+        data={[{ key: 'a' }]}
+        renderItem={() => (
+          <Modal visible>
+            <FlatList
+              data={[{ key: 'b' }]}
+              renderItem={() => <View />}
+              testID="inner"
+            />
+          </Modal>
+        )}
+      />
+    );
+
+    expect(getComputedStyle(getByTestId('inner')).overflowY).toBe('auto');
   });
 
   test('creates portal outside of the react container', () => {
