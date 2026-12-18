@@ -124,6 +124,16 @@ describe('Appearance', () => {
       expect(listener).not.toHaveBeenCalled();
     });
 
+    test('removing one subscription keeps other registrations of the same listener', () => {
+      const listener = vi.fn();
+      const subscription = Appearance.addChangeListener(listener);
+      Appearance.addChangeListener(listener);
+      subscription.remove();
+      subscription.remove();
+      Appearance.setColorScheme('dark');
+      expect(listener).toHaveBeenCalledOnce();
+    });
+
     test('listeners added during a change are not called for that change', () => {
       const addedListener = vi.fn();
       let calls = 0;

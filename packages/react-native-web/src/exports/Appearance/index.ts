@@ -22,14 +22,15 @@ const prefersDarkQuery: MediaQueryList | null =
     : null;
 
 let colorSchemeOverride: RN.ColorSchemeName | null = null;
-const listeners = new Set<AppearanceListener>();
+// Wrap each listener in an object so the same function can be registered twice
+const listeners = new Set<{ listener: AppearanceListener }>();
 
 function getColorScheme(): RN.ColorSchemeName {
   return colorSchemeOverride ?? (prefersDarkQuery?.matches ? 'dark' : 'light');
 }
 
 function notifyListeners() {
-  for (const listener of Array.from(listeners)) {
+  for (const { listener } of Array.from(listeners)) {
     listener({ colorScheme: getColorScheme() });
   }
 }
@@ -63,11 +64,12 @@ const Appearance = {
   },
 
   addChangeListener(listener) {
-    listeners.add(listener);
+    const entry = { listener };
+    listeners.add(entry);
 
     return {
       remove() {
-        listeners.delete(listener);
+        listeners.delete(entry);
       }
     };
   }
