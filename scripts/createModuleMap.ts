@@ -1,9 +1,10 @@
 /**
  * Creates a map of exported modules, allowing the RNW babel plugin to rewrite
  * paths only for modules it knows are exported by RNW.
+ * Also generates react-native-web/exports.json for other build tools.
  *
- * By default, exits with an error if the file is not up to date.
- * With --write, updates the file.
+ * By default, exits with an error if either file is not up to date.
+ * With --write, updates both files.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,13 +17,9 @@ const getDirectories = (source: string) =>
 const packagesDir = path.join(import.meta.dirname, '../packages/');
 const exportsDir = path.join(packagesDir, 'react-native-web/src/exports');
 const identifierRegex = /^[A-Za-z_$][\w$]*$/;
+const moduleNames = getDirectories(exportsDir).sort();
 
-const moduleMapOutfile = path.join(
-  packagesDir,
-  'babel-plugin-react-native-web/src/moduleMap.js'
-);
-
-const moduleMapEntries = getDirectories(exportsDir)
+const moduleMapEntries = moduleNames
   .map((name) => {
     return `  ${
       identifierRegex.test(name) ? name : `'${name.replace(/[\\']/g, '\\$&')}'`
@@ -36,16 +33,22 @@ ${moduleMapEntries}
 };
 `;
 
-if (process.argv.includes('--write')) {
-  fs.writeFileSync(moduleMapOutfile, moduleMapData);
-} else if (
-  !fs.existsSync(moduleMapOutfile) ||
-  fs.readFileSync(moduleMapOutfile, 'utf-8') !== moduleMapData
-) {
-  console.error(
-    `${path.relative(process.cwd(), moduleMapOutfile)} is not up to date.`
-  );
+const outputs = {
+  [path.join(packagesDir, 'babel-plugin-react-native-web/src/moduleMap.js')]:
+    moduleMapData,
+  [path.join(packagesDir, 'react-native-web/exports.json')]:
+    JSON.stringify(moduleNames, null, 2) + '\n'
+};
 
+for (const [file, data] of Object.entries(outputs)) {
+  if (process.argv.includes('--write')) {
+    fs.writeFileSync(file, data);
+  } else if (!fs.existsSync(file) || fs.readFileSync(file, 'utf-8') !== data) {
+    console.error(`${path.relative(process.cwd(), file)} is not up to date.`);
+    process.exitCode = 1;
+  }
+}
+
+if (process.exitCode) {
   console.error('Run `pnpm module-map` and stage the changes.');
-  process.exit(1);
 }
