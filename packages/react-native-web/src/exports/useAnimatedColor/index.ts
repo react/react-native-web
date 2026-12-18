@@ -3,8 +3,6 @@
  *
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
- *
- * @format
  */
 
 'use client';
@@ -14,7 +12,7 @@ import { useRef } from 'react';
 import AnimatedColor, {
   type AnimatedColorConfig,
   type InputValue
-} from '../../vendor/react-native/Animated/nodes/AnimatedColor';
+} from '../Animated/nodes/AnimatedColor';
 
 export default function useAnimatedColor(
   inputValue?: InputValue,

@@ -3,8 +3,6 @@
  *
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
- *
- * @format
  */
 
 'use client';
@@ -13,7 +11,7 @@ import { useRef } from 'react';
 
 import AnimatedValue, {
   type AnimatedValueConfig
-} from '../../vendor/react-native/Animated/nodes/AnimatedValue';
+} from '../Animated/nodes/AnimatedValue';
 
 export default function useAnimatedValue(
   initialValue: number,

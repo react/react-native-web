@@ -3,16 +3,14 @@
  *
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
- *
- * @format
  */
 
 'use client';
 
 import { useRef } from 'react';
 
-import type { AnimatedValueConfig } from '../../vendor/react-native/Animated/nodes/AnimatedValue';
-import AnimatedValueXY from '../../vendor/react-native/Animated/nodes/AnimatedValueXY';
+import type { AnimatedValueConfig } from '../Animated/nodes/AnimatedValue';
+import AnimatedValueXY from '../Animated/nodes/AnimatedValueXY';
 
 export default function useAnimatedValueXY(
   initialValue: {
