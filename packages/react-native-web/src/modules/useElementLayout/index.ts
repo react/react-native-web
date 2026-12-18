@@ -9,7 +9,6 @@ import { useLayoutEffect, useRef } from 'react';
 
 import UIManager from '../../exports/UIManager';
 import type { LayoutEvent, Nullable } from '../../types';
-import canUseDOM from '../canUseDom';
 
 const DOM_LAYOUT_HANDLER_NAME = '__reactLayoutHandler';
 
@@ -19,42 +18,31 @@ type LayoutHandlerNode = HTMLElement & {
 
 let resizeObserver: Nullable<ResizeObserver> = null;
 
-function getResizeObserver(): Nullable<ResizeObserver> {
-  if (canUseDOM && typeof window.ResizeObserver !== 'undefined') {
-    if (resizeObserver == null) {
-      resizeObserver = new window.ResizeObserver((entries) => {
-        entries.forEach((entry) => {
-          const node = entry.target as LayoutHandlerNode;
-          const onLayout = node[DOM_LAYOUT_HANDLER_NAME];
+function handleResize(entries: Array<ResizeObserverEntry>) {
+  for (const entry of entries) {
+    const node = entry.target as LayoutHandlerNode;
+    const onLayout = node[DOM_LAYOUT_HANDLER_NAME];
 
-          if (typeof onLayout === 'function') {
-            // We still need to measure the view because browsers don't yet provide
-            // border-box dimensions in the entry
-            UIManager.measure(node, (x, y, width, height) => {
-              const event: LayoutEvent = {
-                nativeEvent: { layout: { x, y, width, height } },
-                timeStamp: Date.now()
-              };
-              Object.defineProperty(event.nativeEvent, 'target', {
-                enumerable: true,
-                get: () => entry.target
-              });
-              onLayout(event);
-            });
-          }
+    if (typeof onLayout === 'function') {
+      // We still need to measure the view because browsers don't yet provide
+      // border-box dimensions in the entry
+      UIManager.measure(node, (x, y, width, height) => {
+        const event: LayoutEvent = {
+          nativeEvent: { layout: { x, y, width, height } },
+          timeStamp: Date.now()
+        };
+        Object.defineProperty(event.nativeEvent, 'target', {
+          enumerable: true,
+          get: () => entry.target
         });
+        onLayout(event);
       });
     }
   }
-
-  return resizeObserver;
 }
 
-function unobserveNode(
-  observer: Nullable<ResizeObserver>,
-  node: LayoutHandlerNode
-) {
-  observer?.unobserve(node);
+function unobserveNode(node: LayoutHandlerNode) {
+  resizeObserver?.unobserve(node);
   node[DOM_LAYOUT_HANDLER_NAME] = undefined;
 }
 
@@ -62,7 +50,6 @@ export default function useElementLayout(
   ref: { readonly current: Nullable<LayoutHandlerNode> },
   onLayout: ((e: LayoutEvent) => void) | undefined
 ) {
-  const observer = getResizeObserver();
   const observedNodeRef = useRef<Nullable<LayoutHandlerNode>>(null);
 
   // Runs after each commit, since a new host node does not change any
@@ -77,10 +64,11 @@ export default function useElementLayout(
 
     if (node !== observedNode) {
       if (observedNode != null) {
-        unobserveNode(observer, observedNode);
+        unobserveNode(observedNode);
       }
-      if (node != null) {
-        observer?.observe(node);
+      if (node != null && typeof window.ResizeObserver !== 'undefined') {
+        resizeObserver ??= new window.ResizeObserver(handleResize);
+        resizeObserver.observe(node);
       }
       observedNodeRef.current = node;
     }
@@ -91,9 +79,9 @@ export default function useElementLayout(
       const observedNode = observedNodeRef.current;
 
       if (observedNode != null) {
-        unobserveNode(observer, observedNode);
+        unobserveNode(observedNode);
         observedNodeRef.current = null;
       }
     };
-  }, [observer]);
+  }, []);
 }
