@@ -258,19 +258,22 @@ describe('components/Text', () => {
 
   describe('prop "onTextLayout"', () => {
     let lineLength: number;
-    let resizeCallbacks: Array<(entries: Array<unknown>) => void>;
+    let observations: Array<{
+      callback: (entries: Array<unknown>) => void;
+      target: Element;
+    }>;
 
     const resize = () => {
       act(() => {
-        for (const callback of resizeCallbacks) {
-          callback([]);
+        for (const { callback, target } of observations) {
+          callback([{ target }]);
         }
       });
     };
 
     beforeEach(() => {
       lineLength = 6;
-      resizeCallbacks = [];
+      observations = [];
 
       vi.stubGlobal(
         'ResizeObserver',
@@ -278,12 +281,20 @@ describe('components/Text', () => {
           callback: (entries: Array<unknown>) => void;
           constructor(callback: (entries: Array<unknown>) => void) {
             this.callback = callback;
-            resizeCallbacks.push(callback);
           }
-          observe() {}
+          observe(target: Element) {
+            observations.push({ callback: this.callback, target });
+          }
+          unobserve(target: Element) {
+            observations = observations.filter(
+              (observation) =>
+                observation.callback !== this.callback ||
+                observation.target !== target
+            );
+          }
           disconnect() {
-            resizeCallbacks = resizeCallbacks.filter(
-              (callback) => callback !== this.callback
+            observations = observations.filter(
+              (observation) => observation.callback !== this.callback
             );
           }
         }
@@ -371,11 +382,12 @@ describe('components/Text', () => {
         </Text>
       );
 
-      expect(resizeCallbacks).toHaveLength(1);
-      resize();
-
       const newNode = ref.current;
       expect(newNode?.tagName).toBe('BUTTON');
+      expect(observations.map(({ target }) => target)).toEqual([newNode]);
+
+      resize();
+
       expect(onTextLayout).toHaveBeenCalledTimes(2);
       expect(onTextLayout.mock.lastCall?.[0].nativeEvent.target).toBe(newNode);
     });
