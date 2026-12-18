@@ -18,26 +18,28 @@ type LayoutHandlerNode = HTMLElement & {
 
 let resizeObserver: Nullable<ResizeObserver> = null;
 
-function handleResize(entries: Array<ResizeObserverEntry>) {
+function resizeObserverCallback(entries: Array<ResizeObserverEntry>) {
   for (const entry of entries) {
     const node = entry.target as LayoutHandlerNode;
     const onLayout = node[DOM_LAYOUT_HANDLER_NAME];
 
-    if (typeof onLayout === 'function') {
-      // We still need to measure the view because browsers don't yet provide
-      // border-box dimensions in the entry
-      UIManager.measure(node, (x, y, width, height) => {
-        const event: LayoutEvent = {
-          nativeEvent: { layout: { x, y, width, height } },
-          timeStamp: Date.now()
-        };
-        Object.defineProperty(event.nativeEvent, 'target', {
-          enumerable: true,
-          get: () => entry.target
-        });
-        onLayout(event);
-      });
+    if (typeof onLayout !== 'function') {
+      continue;
     }
+
+    // We still need to measure the view because browsers don't yet provide
+    // border-box dimensions in the entry
+    UIManager.measure(node, (x, y, width, height) => {
+      const event: LayoutEvent = {
+        nativeEvent: { layout: { x, y, width, height } },
+        timeStamp: Date.now()
+      };
+      Object.defineProperty(event.nativeEvent, 'target', {
+        enumerable: true,
+        get: () => entry.target
+      });
+      onLayout(event);
+    });
   }
 }
 
@@ -67,7 +69,7 @@ export default function useElementLayout(
         unobserveNode(observedNode);
       }
       if (node != null && typeof window.ResizeObserver !== 'undefined') {
-        resizeObserver ??= new window.ResizeObserver(handleResize);
+        resizeObserver ??= new window.ResizeObserver(resizeObserverCallback);
         resizeObserver.observe(node);
       }
       observedNodeRef.current = node;
