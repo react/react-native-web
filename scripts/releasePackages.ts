@@ -2,13 +2,8 @@
 
 import childProcess, { type ExecSyncOptions } from 'node:child_process';
 import fs from 'node:fs';
-import { stdin, stdout } from 'node:process';
-import { createInterface } from 'node:readline/promises';
 
-type InputOptions = {
-  hidden?: boolean;
-  validate?: (value: string) => string | undefined;
-};
+import { confirm, isCancel, password, select } from '@clack/prompts';
 
 const execSync = (
   command: string,
@@ -38,168 +33,93 @@ const { version: currentVersion }: { version: string } = JSON.parse(
   })
 );
 
-const releaseTypes = {
-  canary: {
-    distTag: 'canary'
-  },
-  rc: {
-    distTag: 'next',
-    example: '0.89.0-rc.0',
-    pattern: /^\d+\.\d+\.\d+-rc\.\d+$/
-  },
-  stable: {
-    distTag: 'latest',
-    example: '0.89.0',
-    pattern: /^\d+\.\d+\.\d+$/
-  }
+const distTags = {
+  canary: 'canary',
+  rc: 'next',
+  stable: 'latest'
+} as const;
+
+type ReleaseType = keyof typeof distTags;
+
+const abort = () => {
+  console.log('Aborted.');
 };
 
-type ReleaseType = keyof typeof releaseTypes;
+const selectVersion = async (type: ReleaseType) => {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$/.exec(currentVersion);
 
-const readLine = async (message: string, hidden: boolean): Promise<string> => {
-  if (!hidden) {
-    // An open interface blocks Ctrl+C in the commands run between questions
-    const readline = createInterface({ input: stdin, output: stdout });
-
-    try {
-      return await readline.question(`${message} `);
-    } finally {
-      readline.close();
-    }
+  if (!match) {
+    throw new Error(`Unsupported package version: ${currentVersion}`);
   }
 
-  // Shows a * for each typed character
-  return new Promise((resolve, reject) => {
-    let value = '';
-
-    const end = () => {
-      stdin.off('data', onData);
-      stdin.setRawMode(false);
-      stdin.pause();
-    };
-
-    const onData = (chunk: string) => {
-      // oxlint-disable-next-line no-control-regex - strips arrow keys
-      for (const char of chunk.replace(/\u001b\[[\d;]*[A-Za-z~]/g, '')) {
-        if (char >= ' ' && char !== '\u007f') {
-          value += char;
-          stdout.write('*');
-        } else if (char === '\r' || char === '\n') {
-          end();
-          stdout.write('\n');
-          resolve(value);
-        } else if (char === '\u0003') {
-          end();
-          reject(new DOMException('Aborted with Ctrl+C', 'AbortError'));
-        } else if (char === '\u007f' || char === '\b') {
-          if (value !== '') {
-            value = value.slice(0, -1);
-            stdout.write('\b \b');
-          }
-        }
-      }
-    };
-
-    stdout.write(`${message} `);
-
-    stdin.setRawMode(true);
-    stdin.setEncoding('utf-8');
-    stdin.resume();
-    stdin.on('data', onData);
-  });
-};
-
-const prompt = {
-  input: async (
-    message: string,
-    { hidden = false, validate }: InputOptions = {}
-  ): Promise<string> => {
-    const answer = (await readLine(message, hidden)).trim();
-    const error = validate?.(answer);
-
-    if (error != null) {
-      console.error(error);
-      return prompt.input(message, { hidden, validate });
-    }
-
-    return answer;
-  },
-
-  select: async <T extends string>(
-    message: string,
-    choices: { label: string; value: T }[]
-  ): Promise<T> => {
-    for (const [index, { label }] of choices.entries()) {
-      console.log(`${index + 1}. ${label}`);
-    }
-
-    const answer = await prompt.input(`${message} [1-${choices.length}]:`, {
-      validate: (value) => {
-        if (choices[Number(value) - 1] == null) {
-          return 'Invalid choice.';
-        }
-      }
-    });
-
-    const choice = choices[Number(answer) - 1];
-
-    if (choice == null) {
-      throw new Error('Invalid choice.');
-    }
-
-    return choice.value;
-  },
-
-  confirm: async (message: string): Promise<boolean> => {
-    const answer = await prompt.input(`${message} [y/N]`);
-    return answer.toLowerCase() === 'y';
-  }
-};
-
-const main = async () => {
-  console.log(`Current version: ${currentVersion}`);
-
-  const type = await prompt.select(
-    'Release type',
-    Object.entries(releaseTypes).map(([value, { distTag }]) => ({
-      value: value as ReleaseType,
-      label: `${value} (npm tag: ${distTag})`
-    }))
-  );
-
-  const { distTag } = releaseTypes[type];
-  let version: string;
+  const [, major, minor, patch, rc] = match;
+  const nextMinor = `${major}.${Number(minor) + 1}.0`;
 
   if (type === 'canary') {
-    // 0.89.0 -> 0.90.0, 0.89.0-rc.0 -> 0.90.0
-    const [, major, minor] = currentVersion.match(/^(\d+)\.(\d+)\./) ?? [];
-    const base = `${major}.${Number(minor) + 1}.0`;
     const date = new Date().toISOString().slice(0, 10).replaceAll('-', '');
 
     const sha = execSync('git rev-parse --short=7 HEAD', {
       stdio: 'pipe'
     }).trim();
 
-    version = `${base}-canary-${date}-${sha}`;
-  } else {
-    const { example, pattern } = releaseTypes[type];
-
-    version = await prompt.input('Version:', {
-      validate: (value) => {
-        if (!pattern.test(value)) {
-          return `Invalid ${type} version. Expected a version like ${example}.`;
-        }
-      }
-    });
+    return `${nextMinor}-canary-${date}-${sha}`;
   }
 
-  const confirmed = await prompt.confirm(
-    `Publish react-native-web@${version} with npm tag "${distTag}"?`
-  );
+  if (rc != null) {
+    const base = `${major}.${minor}.${patch}`;
+    return type === 'rc' ? `${base}-rc.${Number(rc) + 1}` : base;
+  }
 
-  if (!confirmed) {
-    console.log('Aborted.');
-    process.exit(0);
+  const options =
+    type === 'rc'
+      ? [
+          { label: 'Minor', value: `${nextMinor}-rc.0` },
+          { label: 'Major', value: `${Number(major) + 1}.0.0-rc.0` }
+        ]
+      : [
+          { label: 'Patch', value: `${major}.${minor}.${Number(patch) + 1}` },
+          { label: 'Minor', value: nextMinor },
+          { label: 'Major', value: `${Number(major) + 1}.0.0` }
+        ];
+
+  return select({
+    message: 'Version bump',
+    options: options.map(({ label, value }) => ({
+      label: `${label} (${value})`,
+      value
+    }))
+  });
+};
+
+const main = async () => {
+  console.log(`Current version: ${currentVersion}`);
+
+  const type = await select<ReleaseType>({
+    message: 'Release type',
+    options: Object.entries(distTags).map(([value, distTag]) => ({
+      value: value as ReleaseType,
+      label: `${value} (npm tag: ${distTag})`
+    }))
+  });
+
+  if (isCancel(type)) {
+    return abort();
+  }
+
+  const distTag = distTags[type];
+  const version = await selectVersion(type);
+
+  if (isCancel(version)) {
+    return abort();
+  }
+
+  const confirmed = await confirm({
+    initialValue: false,
+    message: `Publish react-native-web@${version} with npm tag "${distTag}"?`
+  });
+
+  if (isCancel(confirmed) || !confirmed) {
+    return abort();
   }
 
   execSync('pnpm test');
@@ -220,19 +140,23 @@ const main = async () => {
     // Also builds react-native-web and the examples app
     execSync('pnpm --filter react-native-web-docs build');
 
-    const oneTimeCode = await prompt.input('npm one-time password:', {
-      hidden: true,
+    const oneTimeCode = await password({
+      message: 'npm one-time password',
       validate: (value) => {
-        if (value === '') {
+        if (!value?.trim()) {
           return 'The one-time password is required.';
         }
       }
     });
 
+    if (isCancel(oneTimeCode)) {
+      return abort();
+    }
+
     publishStarted = true;
 
     execSync(
-      `pnpm -r publish --tag ${distTag} --otp ${oneTimeCode} --no-git-checks`
+      `pnpm -r publish --tag ${distTag} --otp ${oneTimeCode.trim()} --no-git-checks`
     );
   } catch (error) {
     if (publishStarted && type !== 'canary') {
@@ -275,14 +199,4 @@ const main = async () => {
   }
 };
 
-try {
-  await main();
-} catch (error) {
-  // Ctrl+C at a prompt
-  if (error instanceof Error && error.name === 'AbortError') {
-    console.log('\nAborted.');
-    process.exit(0);
-  }
-
-  throw error;
-}
+await main();

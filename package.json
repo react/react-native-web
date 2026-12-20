@@ -24,6 +24,7 @@
     "unit:node": "vitest run --project node"
   },
   "devDependencies": {
+    "@clack/prompts": "^1.9.0",
     "@types/node": "^24.19.5",
     "del-cli": "catalog:",
     "dom-event-testing-library": "workspace:*",
