@@ -2,8 +2,9 @@
 
 import childProcess, { type ExecSyncOptions } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 
-import { confirm, isCancel, password, select } from '@clack/prompts';
+import { isCancel, password, select } from '@clack/prompts';
 
 const execSync = (
   command: string,
@@ -14,13 +15,6 @@ const execSync = (
     ...options,
     encoding: 'utf-8'
   });
-
-try {
-  execSync('pnpm whoami', { stdio: 'ignore' });
-} catch {
-  console.error('You must be logged in to npm. Run `pnpm login` first.');
-  process.exit(1);
-}
 
 if (execSync('git status --porcelain', { stdio: 'pipe' }).trim() !== '') {
   console.error('A release needs a clean git working tree.');
@@ -113,13 +107,26 @@ const main = async () => {
     return abort();
   }
 
-  const confirmed = await confirm({
-    initialValue: false,
-    message: `Publish react-native-web@${version} with npm tag "${distTag}"?`
+  const mode = await select<'dry-run' | 'publish'>({
+    message: `Release react-native-web@${version} with npm tag "${distTag}"`,
+    initialValue: 'dry-run',
+    options: [
+      { label: 'Dry run (pack tarballs only)', value: 'dry-run' },
+      { label: 'Publish', value: 'publish' }
+    ]
   });
 
-  if (isCancel(confirmed) || !confirmed) {
+  if (isCancel(mode)) {
     return abort();
+  }
+
+  if (mode === 'publish') {
+    try {
+      execSync('pnpm whoami', { stdio: 'ignore' });
+    } catch {
+      console.error('You must be logged in to npm. Run `pnpm login` first.');
+      process.exit(1);
+    }
   }
 
   execSync('pnpm test');
@@ -139,6 +146,25 @@ const main = async () => {
 
     // Also builds react-native-web and the examples app
     execSync('pnpm --filter react-native-web-docs build');
+
+    if (mode === 'dry-run') {
+      const packages: { name: string; private: boolean }[] = JSON.parse(
+        execSync('pnpm -r ls --json --depth -1', { stdio: 'pipe' })
+      );
+
+      const filters = packages
+        .filter((pkg) => !pkg.private)
+        .map((pkg) => `--filter ${pkg.name}`)
+        .join(' ');
+
+      const destination = path.resolve('build');
+
+      fs.rmSync(destination, { recursive: true, force: true });
+      execSync(`pnpm ${filters} pack --pack-destination "${destination}"`);
+      console.log(`Tarballs: ${destination}`);
+
+      return;
+    }
 
     const oneTimeCode = await password({
       message: 'npm one-time password',
