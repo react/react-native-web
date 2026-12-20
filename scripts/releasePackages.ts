@@ -161,7 +161,6 @@ const main = async () => {
 
       fs.rmSync(destination, { recursive: true, force: true });
       execSync(`pnpm ${filters} pack --pack-destination "${destination}"`);
-      console.log(`Tarballs: ${destination}`);
 
       return;
     }
