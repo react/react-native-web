@@ -179,6 +179,7 @@ describe('usePressability', () => {
       const onPressMove = vi.fn();
       const { config, log } = createLog();
       const { target } = renderTarget({ ...config, onPressMove });
+      setBox(target, 100, 100);
       domEvent.pointerdown(target, { x: 0, y: 0 });
       domEvent.pointermove(target, { x: 6, y: 8 });
       advance(500);
@@ -217,6 +218,7 @@ describe('usePressability', () => {
       const { target } = renderTarget(config);
       setBox(target, 10, 10);
       domEvent.pointerdown(target);
+      domEvent.pointermove(target, { x: 100, y: 100 });
       domEvent.pointerup(document.body, { x: 100, y: 100 });
       advance(130);
       expect(log).toEqual(['pressIn', 'pressOut']);
@@ -239,6 +241,7 @@ describe('usePressability', () => {
       ] as const) {
         log.length = 0;
         domEvent.pointerdown(target, { x: 50, y: 25 });
+        domEvent.pointermove(target, { x, y });
         domEvent.pointerup(document.body, { x, y });
         expect(log.includes('press')).toBe(isPress);
       }
@@ -262,6 +265,7 @@ describe('usePressability', () => {
       ] as const) {
         log.length = 0;
         domEvent.pointerdown(target, { x: 50, y: 25 });
+        domEvent.pointermove(target, { x, y });
         domEvent.pointerup(document.body, { x, y });
         expect(log.includes('press')).toBe(isPress);
       }
@@ -341,17 +345,19 @@ describe('usePressability', () => {
         ]);
       });
 
-      test('outside when delayPressIn ends: no pressIn until the pointer returns', () => {
+      test('leaving before delayPressIn ends: no pressIn until the release', () => {
         const { config, log } = createLog();
         const target = renderBox({ ...config, delayPressIn: 100 });
         domEvent.pointermove(target, { x: 200, y: 25 });
         advance(100);
         expect(log).toEqual([]);
         domEvent.pointermove(target, { x: 50, y: 25 });
-        expect(log).toEqual(['pressIn']);
         advance(200);
+        expect(log).toEqual([]);
         domEvent.pointerup(target, { x: 50, y: 25 });
-        expect(log).toEqual(['pressIn', 'pressOut', 'press']);
+        expect(log).toEqual(['pressIn', 'press']);
+        advance(130);
+        expect(log).toEqual(['pressIn', 'press', 'pressOut']);
       });
 
       test('a release outside before delayPressIn calls nothing', () => {
@@ -404,6 +410,16 @@ describe('usePressability', () => {
         expect(log).toEqual(['pressIn', 'press']);
       });
 
+      test('a hidden element in a scrolled page: moves are ignored', () => {
+        const { config, log } = createLog();
+        const { target } = renderTarget(config);
+        vi.stubGlobal('scrollY', 1000);
+        domEvent.pointerdown(target, { x: 50, y: 25 });
+        domEvent.pointermove(target, { x: 500, y: 500 });
+        domEvent.pointerup(document.body, { x: 500, y: 500 });
+        expect(log).toEqual(['pressIn', 'press']);
+      });
+
       test('a hidden element keeps the last box', () => {
         const { config, log } = createLog();
         const target = renderBox({ ...config, delayPressIn: 100 });
@@ -422,6 +438,7 @@ describe('usePressability', () => {
         setBox(target, 0, 0);
         log.length = 0;
         domEvent.pointerdown(target, { x: 50, y: 25 });
+        domEvent.pointermove(target, { x: 200, y: 25 });
         domEvent.pointerup(document.body, { x: 200, y: 25 });
         advance(130);
         expect(log).toEqual(['pressIn', 'pressOut']);
@@ -431,10 +448,14 @@ describe('usePressability', () => {
         const { config, log } = createLog();
         const { target } = renderTarget(config);
         setBox(target, 100, 50);
+        vi.stubGlobal('scrollX', 500);
         vi.stubGlobal('scrollY', 1000);
-        domEvent.pointerdown(target, { pageY: 1025, x: 50, y: 25 });
-        domEvent.pointerup(target, { pageY: 1025, x: 50, y: 25 });
-        expect(log).toEqual(['pressIn', 'press']);
+        domEvent.pointerdown(target, { pageX: 550, pageY: 1025, x: 50, y: 25 });
+        advance(200);
+        domEvent.pointermove(target, { pageX: 550, pageY: 1025, x: 50, y: 25 });
+        expect(log).toEqual(['pressIn']);
+        domEvent.pointermove(target, { pageX: 50, pageY: 25, x: 50, y: 25 });
+        expect(log).toEqual(['pressIn', 'pressOut']);
       });
     });
 
@@ -588,6 +609,7 @@ describe('usePressability', () => {
       const targets = renderNested(outer.config, inner.config);
       setBox(targets.inner, 10, 10);
       domEvent.pointerdown(targets.inner);
+      domEvent.pointermove(targets.inner, { x: 100 });
       // The click target is the common ancestor of the down and up targets
       domEvent.pointerup(targets.outer, { x: 100 });
       advance(130);
@@ -697,6 +719,23 @@ describe('usePressability', () => {
       expect(log).toEqual(['pressIn', 'press']);
       domEvent.keyup(target, { key: 'Enter' });
       expect(log).toEqual(['pressIn', 'press', 'pressOut']);
+    });
+
+    test('delayPressOut delays the pressOut, and a new press cancels it', () => {
+      const { config, log } = createLog();
+      const { target } = renderTarget({ ...config, delayPressOut: 100 });
+      domEvent.keydown(target, { key: 'Enter' });
+      domEvent.keyup(target, { key: 'Enter' });
+      advance(99);
+      expect(log).toEqual(['pressIn', 'press']);
+      advance(1);
+      expect(log).toEqual(['pressIn', 'press', 'pressOut']);
+      log.length = 0;
+      domEvent.keydown(target, { key: 'Enter' });
+      domEvent.keyup(target, { key: 'Enter' });
+      domEvent.keydown(target, { key: 'Enter' });
+      advance(1000);
+      expect(log).toEqual(['pressIn', 'press', 'pressIn', 'press']);
     });
 
     test('blur ends the press with no click', () => {

@@ -9,6 +9,7 @@ import { act, render } from '@testing-library/react';
 import { domEvent, releasePointers } from 'dom-event-testing-library';
 import { type RefObject, createRef } from 'react';
 import {
+  type Mock,
   afterEach,
   assert,
   beforeEach,
@@ -2055,6 +2056,146 @@ describe('useResponderEvents', () => {
     domEvent.pointerdown(targetRef.current, { pointerType, pointerId: 2 });
     domEvent.pointerup(targetRef.current, { pointerType, pointerId: 2 });
     expect(onResponderRelease).toHaveBeenCalledOnce();
+  });
+
+  test('a down of a pointer already down cancels its first press', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const onResponderTerminate = vi.fn();
+    const onResponderGrant = vi.fn();
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderGrant,
+        onResponderTerminate,
+        onStartShouldSetResponder: () => true
+      });
+      return <div ref={targetRef} />;
+    };
+    render(<Component />);
+    // The up of the first press was missed (e.g. released in an iframe)
+    domEvent.pointerdown(targetRef.current, { pointerType: 'mouse' });
+    domEvent.pointerdown(targetRef.current, { pointerType: 'mouse' });
+    expect(onResponderTerminate).toHaveBeenCalledOnce();
+    expect(onResponderGrant).toHaveBeenCalledTimes(2);
+    expect(getResponderNode()).toBe(targetRef.current);
+  });
+
+  describe('a responder with no active pointer', () => {
+    let grandParentRef: DivRef;
+    let parentRef: DivRef;
+    let siblingRef: DivRef;
+    let targetRef: DivRef;
+    let onResponderTerminate: Mock<() => void>;
+    let onSelectionChangeShouldSetResponder: Mock<() => boolean>;
+
+    beforeEach(() => {
+      grandParentRef = createRef<HTMLDivElement>();
+      parentRef = createRef<HTMLDivElement>();
+      siblingRef = createRef<HTMLDivElement>();
+      targetRef = createRef<HTMLDivElement>();
+      onResponderTerminate = vi.fn();
+      onSelectionChangeShouldSetResponder = vi.fn(() => true);
+
+      const Component = () => {
+        // Negotiation only asks the ancestors of the responder
+        useResponderEvents(grandParentRef, {
+          onSelectionChangeShouldSetResponder
+        });
+        useResponderEvents(parentRef, {
+          onResponderTerminate,
+          onScrollShouldSetResponder: () => true
+        });
+        return (
+          <div ref={grandParentRef}>
+            <div ref={parentRef}>
+              <div ref={targetRef}>text selection test</div>
+            </div>
+            <div ref={siblingRef} />
+          </div>
+        );
+      };
+
+      render(<Component />);
+      // A scroll with no pointer grants the responder
+      domEvent.scroll(targetRef.current);
+      expect(getResponderNode()).toBe(parentRef.current);
+    });
+
+    test('ends on a window blur', () => {
+      domEvent.blur(window);
+      expect(onResponderTerminate).toHaveBeenCalledOnce();
+      expect(getResponderNode()).toBeNull();
+    });
+
+    test('ends on a scroll of another element', () => {
+      domEvent.scroll(siblingRef.current);
+      expect(onResponderTerminate).toHaveBeenCalledOnce();
+      expect(getResponderNode()).toBeNull();
+    });
+
+    test('a selection change does not negotiate, as in React Native', () => {
+      const text = targetRef.current?.firstChild;
+      assert(text != null);
+      act(() => {
+        window.getSelection()?.setBaseAndExtent(text, 0, text, 4);
+        domEvent.selectionchange();
+      });
+      expect(onSelectionChangeShouldSetResponder).not.toHaveBeenCalled();
+      expect(onResponderTerminate).toHaveBeenCalledOnce();
+    });
+  });
+
+  test('a blur that moves the focus into the responder does not end it', () => {
+    const parentRef = createRef<HTMLDivElement>();
+    const targetRef = createRef<HTMLDivElement>();
+    const onResponderTerminate = vi.fn();
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderTerminate,
+        onStartShouldSetResponder: () => true
+      });
+      return (
+        <div ref={parentRef}>
+          <div ref={targetRef} />
+        </div>
+      );
+    };
+    render(<Component />);
+    domEvent.pointerdown(targetRef.current, { pointerType: 'touch' });
+    domEvent.blur(parentRef.current, { relatedTarget: targetRef.current });
+    expect(onResponderTerminate).not.toHaveBeenCalled();
+    expect(getResponderNode()).toBe(targetRef.current);
+  });
+
+  test('negotiates inside a shadow root, then through its host', () => {
+    const outerRef = createRef<HTMLDivElement>();
+    const targetRef = createRef<HTMLDivElement>();
+    const onStartShouldSetResponderCapture = vi.fn(() => false);
+    const Outer = () => {
+      useResponderEvents(outerRef, { onStartShouldSetResponderCapture });
+      return <div ref={outerRef} />;
+    };
+    const Target = () => {
+      useResponderEvents(targetRef, { onStartShouldSetResponder: () => true });
+      return <div ref={targetRef} />;
+    };
+
+    render(<Outer />);
+    const host = document.createElement('div');
+    outerRef.current?.appendChild(host);
+    const container = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).appendChild(container);
+    render(<Target />, { container });
+
+    // The events of dom-event-testing-library do not leave a shadow root
+    const init = { bubbles: true, composed: true, pointerType: 'touch' };
+    act(() => {
+      targetRef.current?.dispatchEvent(new PointerEvent('pointerdown', init));
+    });
+    expect(onStartShouldSetResponderCapture).toHaveBeenCalledOnce();
+    expect(getResponderNode()).toBe(targetRef.current);
+    act(() => {
+      targetRef.current?.dispatchEvent(new PointerEvent('pointerup', init));
+    });
   });
 
   describe('Negotiation', () => {

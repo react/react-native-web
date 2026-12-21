@@ -89,7 +89,7 @@ Called when a key is released. (Capture phase.)
 
 A view can become the "responder" after the following native events: `pointerdown`, `pointermove`, `scroll`, and a text selection change while a pointer is active. If nothing is already the "responder", the event propagates to (capture) and from (bubble) the event target until a view returns `true` for `on*SetResponder(Capture)`. If a view is _currently_ the responder, the negotiation event propagates to (capture) and from (bubble) the lowest common ancestor of the event target and the current responder. Then negotiation happens between the current responder and the view that wants to become the responder.
 
-NOTE: For historical reasons (originating from React Native), each active pointer (mouse, pen or touch) is represented as a `touch`. A mouse pointer is active while its primary button is pressed. A pointer cancelled by the browser, for example when a touch starts a scroll, terminates the responder: use the `touchAction` style to keep a gesture.
+NOTE: For historical reasons (originating from React Native), each active pointer (mouse, pen or touch) is represented as a `touch`. A mouse pointer is active while its primary button is pressed. A pointer cancelled by the browser, for example when a touch starts a scroll, terminates the responder: use the `touchAction` style to keep a gesture. A drag, a window blur, or a second `pointerdown` of a pointer whose `pointerup` was missed also cancels the pointer.
 
 ### Negotiation props
 

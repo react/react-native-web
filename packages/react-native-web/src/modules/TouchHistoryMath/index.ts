@@ -5,9 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { PressEvent } from '../../types/events';
+import type * as RN from 'react-native';
 
-type TouchHistory = PressEvent['touchHistory'];
+type TouchHistory = RN.GestureResponderEvent['touchHistory'];
 
 const TouchHistoryMath = {
   /**
@@ -38,11 +38,10 @@ const TouchHistoryMath = {
 
     const oneTouchData =
       touchHistory.numberActiveTouches === 1
-        ? // oxlint-disable-next-line typescript/no-non-null-assertion
-          touchHistory.touchBank[touchHistory.indexOfSingleActiveTouch]!
+        ? touchHistory.touchBank[touchHistory.indexOfSingleActiveTouch]
         : null;
 
-    if (oneTouchData !== null) {
+    if (oneTouchData != null) {
       if (
         oneTouchData.touchActive &&
         oneTouchData.currentTimeStamp > touchesChangedAfter

@@ -6,38 +6,33 @@
  */
 
 /**
- * The React Native responder system, on top of Pointer Events.
+ * The web adapter of React Native's responder system (ReactNativeResponder).
  *
- * One view at most is the responder: it gets the events of every active
- * pointer. A pointer down, a pointer move, a scroll, or a selection change
- * during a gesture asks the registered views of the event path if they want
- * to become the responder: capture callbacks from the root, then bubble
- * callbacks from the target. When there is a responder, only the views above
- * it and the target are asked, from their lowest common ancestor.
+ * It turns Pointer Events into React Native touch events: one touch per
+ * active pointer, and the target of a touch is where it started. Scroll and
+ * selection events are passed on too.
  *
- * The responder is released when no pointer is active. It is terminated when
- * a pointer is cancelled. On the web only, it is also terminated when the
- * window or one of its ancestors blurs, when one of its ancestors scrolls,
- * when a context menu opens, or when text is selected.
- *
- * As in React Native, an error in a responder callback does not stop the
- * dispatch: the first one is thrown after it.
+ * On the web only, the responder is also terminated when the window or one
+ * of its ancestors blurs, when one of its ancestors scrolls, when a context
+ * menu opens, or when text is selected. A drag or a window blur cancels the
+ * active pointers.
  */
 
 import type { Nullable } from '../../types';
 import canUseDOM from '../canUseDom';
 import {
   type ResponderEvent,
-  type TouchHistory,
   type TouchPoint,
-  createResponderEventFactory,
+  createNativeEvent,
   getTouchPoint
 } from './createResponderEvent';
+import * as ReactNativeResponder from './ReactNativeResponder';
+import type { TopLevelType } from './ResponderTouchHistoryStore';
 import {
   type ResponderNode,
-  getResponderPath,
-  getSelectionPath,
-  hasValidSelection
+  getSelectionTarget,
+  hasValidSelection,
+  responderConfigs
 } from './utils';
 
 export type ResponderConfig = {
@@ -68,254 +63,45 @@ export type ResponderConfig = {
   >;
 };
 
-type ShouldSetName =
-  | 'onStartShouldSetResponderCapture'
-  | 'onStartShouldSetResponder'
-  | 'onMoveShouldSetResponderCapture'
-  | 'onMoveShouldSetResponder'
-  | 'onScrollShouldSetResponderCapture'
-  | 'onScrollShouldSetResponder'
-  | 'onSelectionChangeShouldSetResponderCapture'
-  | 'onSelectionChangeShouldSetResponder';
-
-type ResponderName =
-  | 'onResponderEnd'
-  | 'onResponderGrant'
-  | 'onResponderMove'
-  | 'onResponderRelease'
-  | 'onResponderReject'
-  | 'onResponderStart'
-  | 'onResponderTerminate'
-  | 'onResponderTerminationRequest';
-
-type Negotiation = readonly [captured: ShouldSetName, bubbled: ShouldSetName];
-
-type CreateEvent = ReturnType<typeof createResponderEventFactory>;
-
-type Responder = {
-  node: ResponderNode;
-  // The node and its registered ancestors
-  path: Array<ResponderNode>;
-};
-
-type Pointer = TouchPoint & {
-  // The event path of the pointer down. As in React Native, the target of a
-  // touch is where it started.
-  path: Array<EventTarget>;
-};
-
 declare global {
   interface Window {
     __reactResponderSystemActive?: boolean;
   }
 }
 
-const startNegotiation: Negotiation = [
-  'onStartShouldSetResponderCapture',
-  'onStartShouldSetResponder'
-];
-const moveNegotiation: Negotiation = [
-  'onMoveShouldSetResponderCapture',
-  'onMoveShouldSetResponder'
-];
-const scrollNegotiation: Negotiation = [
-  'onScrollShouldSetResponderCapture',
-  'onScrollShouldSetResponder'
-];
-const selectionNegotiation: Negotiation = [
-  'onSelectionChangeShouldSetResponderCapture',
-  'onSelectionChangeShouldSetResponder'
-];
-
-const configs = new Map<number, ResponderConfig>();
 // Active pointers, by pointerId
-const pointers = new Map<number, Pointer>();
-const touchHistory: { -readonly [K in keyof TouchHistory]: TouchHistory[K] } = {
-  indexOfSingleActiveTouch: -1,
-  mostRecentTimeStamp: 0,
-  numberActiveTouches: 0,
-  touchBank: []
-};
+const pointers = new Map<number, TouchPoint>();
 
-let responder: Responder | null = null;
-let caughtError: { error: unknown } | null = null;
-
-function getConfig(node: ResponderNode): ResponderConfig | undefined {
-  const id = node.__reactResponderId;
-  return id != null ? configs.get(id) : undefined;
-}
-
-function createEventFactory(domEvent: Event, changed: TouchPoint) {
-  return createResponderEventFactory(
-    domEvent,
-    changed,
-    pointers.values(),
-    touchHistory
+function process(
+  topLevelType: TopLevelType,
+  domEvent: Event,
+  point: TouchPoint
+): boolean {
+  return ReactNativeResponder.processResponderEvent(
+    topLevelType,
+    point.target,
+    createNativeEvent(domEvent, point, pointers.values())
   );
 }
 
 // For the events that do not change a pointer
-function createEventFromDom(domEvent: Event) {
-  return createEventFactory(domEvent, getTouchPoint(domEvent, 0));
-}
-
-function dispatch(
-  target: Responder,
-  name: ResponderName,
-  createEvent: CreateEvent
-): unknown {
-  const callback = getConfig(target.node)?.[name];
-  if (callback == null) {
-    return;
-  }
-  const event = createEvent(target.node, { registrationName: name });
-  try {
-    return callback(event);
-  } catch (error) {
-    caughtError ??= { error };
-  } finally {
-    event.currentTarget = null;
-  }
-}
-
-function rethrowCaughtError() {
-  if (caughtError != null) {
-    const { error } = caughtError;
-    caughtError = null;
-    throw error;
-  }
+function terminate(domEvent: Event, isRequest: boolean) {
+  const point = getTouchPoint(domEvent, 0);
+  ReactNativeResponder.terminateResponder(
+    point.target,
+    createNativeEvent(domEvent, point, pointers.values()),
+    isRequest
+  );
 }
 
 function guard<E extends Event>(listener: (domEvent: E) => void) {
   return (domEvent: E) => {
     try {
       listener(domEvent);
-    } catch (error) {
-      caughtError ??= { error };
+    } finally {
+      ReactNativeResponder.rethrowCaughtError();
     }
-    rethrowCaughtError();
   };
-}
-
-// Must be called after the pointers are updated
-function recordTouch(point: TouchPoint, phase: 'start' | 'move' | 'end') {
-  const { identifier, pageX, pageY, timestamp } = point;
-  const touchActive = phase !== 'end';
-  const record = touchHistory.touchBank[identifier];
-
-  if (phase === 'start' || record == null) {
-    touchHistory.touchBank[identifier] = {
-      currentPageX: pageX,
-      currentPageY: pageY,
-      currentTimeStamp: timestamp,
-      previousPageX: pageX,
-      previousPageY: pageY,
-      previousTimeStamp: timestamp,
-      startPageX: pageX,
-      startPageY: pageY,
-      startTimeStamp: timestamp,
-      touchActive
-    };
-  } else {
-    record.previousPageX = record.currentPageX;
-    record.previousPageY = record.currentPageY;
-    record.previousTimeStamp = record.currentTimeStamp;
-    record.currentPageX = pageX;
-    record.currentPageY = pageY;
-    record.currentTimeStamp = timestamp;
-    record.touchActive = touchActive;
-  }
-
-  const [first] = pointers.values();
-  touchHistory.mostRecentTimeStamp = timestamp;
-  touchHistory.numberActiveTouches = pointers.size;
-  touchHistory.indexOfSingleActiveTouch =
-    pointers.size === 1 && first != null ? first.identifier : -1;
-}
-
-function clearPointers() {
-  const points = [...pointers.values()];
-  pointers.clear();
-  points.forEach((point) => recordTouch(point, 'end'));
-}
-
-/**
- * Asks the views of the event path if they want to become the responder, and
- * transfers the responder to the first that does. Returns true if one did.
- */
-function negotiate(
-  [captured, bubbled]: Negotiation,
-  eventPath: ReadonlyArray<EventTarget>,
-  createEvent: CreateEvent
-): boolean {
-  let path = getResponderPath(eventPath);
-
-  if (responder != null) {
-    const { node, path: responderPath } = responder;
-    const index = path.findIndex((ancestor) =>
-      responderPath.includes(ancestor)
-    );
-    // A view with no common ancestor cannot take the responder
-    if (index === -1) {
-      return false;
-    }
-    // The responder is not asked if it wants to become the responder
-    path = path.slice(path[index] === node ? index + 1 : index);
-  }
-
-  // As in React Native, `stopPropagation()` does not stop the negotiation
-  const wants = (node: ResponderNode, name: ShouldSetName) => {
-    const callback = getConfig(node)?.[name];
-    if (callback == null) {
-      return false;
-    }
-    const event = createEvent(node, {
-      phasedRegistrationNames: { bubbled, captured }
-    });
-    const result = callback(event) === true;
-    event.currentTarget = null;
-    return result;
-  };
-
-  const next =
-    [...path].reverse().find((node) => wants(node, captured)) ??
-    path.find((node) => wants(node, bubbled));
-
-  if (next == null) {
-    return false;
-  }
-
-  const nextResponder = { node: next, path: path.slice(path.indexOf(next)) };
-
-  // As in React Native, the view is granted before the responder is asked to
-  // terminate, and is rejected after if it refuses
-  dispatch(nextResponder, 'onResponderGrant', createEvent);
-
-  if (responder != null) {
-    if (
-      dispatch(responder, 'onResponderTerminationRequest', createEvent) ===
-      false
-    ) {
-      dispatch(nextResponder, 'onResponderReject', createEvent);
-      return true;
-    }
-    dispatch(responder, 'onResponderTerminate', createEvent);
-  }
-
-  responder = nextResponder;
-  return true;
-}
-
-function terminate(createEvent: CreateEvent, isRequest: boolean) {
-  if (
-    responder != null &&
-    (!isRequest ||
-      dispatch(responder, 'onResponderTerminationRequest', createEvent) !==
-        false)
-  ) {
-    dispatch(responder, 'onResponderTerminate', createEvent);
-    responder = null;
-  }
 }
 
 /* ------------ DOM EVENTS ------------ */
@@ -329,7 +115,8 @@ function onPointerDown(domEvent: PointerEvent) {
     return;
   }
 
-  pointers.delete(pointerId);
+  // The up of this pointer was missed: React Native counts each touch end
+  endPointer(domEvent, pointerId, true);
 
   // Identifiers index the touch history: use the smallest free one
   const identifiers = new Set(
@@ -340,19 +127,11 @@ function onPointerDown(domEvent: PointerEvent) {
     identifier++;
   }
 
-  const pointer = {
-    ...getTouchPoint(domEvent, identifier),
-    path: domEvent.composedPath()
-  };
+  // Inside a shadow root, the target of a document listener is the host
+  const [target = domEvent.target] = domEvent.composedPath();
+  const pointer = { ...getTouchPoint(domEvent, identifier), target };
   pointers.set(pointerId, pointer);
-  recordTouch(pointer, 'start');
-
-  const createEvent = createEventFactory(domEvent, pointer);
-  negotiate(startNegotiation, pointer.path, createEvent);
-
-  if (responder != null) {
-    dispatch(responder, 'onResponderStart', createEvent);
-  }
+  process('topTouchStart', domEvent, pointer);
 }
 
 function onPointerMove(domEvent: PointerEvent) {
@@ -364,17 +143,11 @@ function onPointerMove(domEvent: PointerEvent) {
     return;
   }
 
-  const { identifier, path, target } = previous;
-  const pointer = { ...getTouchPoint(domEvent, identifier), path, target };
+  // As in React Native, the target of a touch is where it started
+  const { identifier, target } = previous;
+  const pointer = { ...getTouchPoint(domEvent, identifier), target };
   pointers.set(pointerId, pointer);
-  recordTouch(pointer, 'move');
-
-  const createEvent = createEventFactory(domEvent, pointer);
-  negotiate(moveNegotiation, path, createEvent);
-
-  if (responder != null) {
-    dispatch(responder, 'onResponderMove', createEvent);
-  }
+  process('topTouchMove', domEvent, pointer);
 }
 
 function endPointer(domEvent: Event, pointerId: number, isCancel: boolean) {
@@ -390,20 +163,12 @@ function endPointer(domEvent: Event, pointerId: number, isCancel: boolean) {
   const point = isCancel
     ? { ...pointer, timestamp: domEvent.timeStamp }
     : { ...getTouchPoint(domEvent, identifier), target };
-  recordTouch(point, 'end');
+  process(isCancel ? 'topTouchCancel' : 'topTouchEnd', domEvent, point);
+}
 
-  if (responder == null) {
-    return;
-  }
-
-  const createEvent = createEventFactory(domEvent, point);
-  dispatch(responder, 'onResponderEnd', createEvent);
-
-  if (isCancel) {
-    terminate(createEvent, false);
-  } else if (pointers.size === 0) {
-    dispatch(responder, 'onResponderRelease', createEvent);
-    responder = null;
+function cancelPointers(domEvent: Event) {
+  for (const pointerId of pointers.keys()) {
+    endPointer(domEvent, pointerId, true);
   }
 }
 
@@ -415,75 +180,63 @@ function onPointerCancel(domEvent: PointerEvent) {
   endPointer(domEvent, domEvent.pointerId, true);
 }
 
-function onDragStart(domEvent: DragEvent) {
-  for (const pointerId of pointers.keys()) {
-    endPointer(domEvent, pointerId, true);
-  }
-}
-
 function onContextMenu(domEvent: MouseEvent) {
-  if (responder != null) {
-    terminate(createEventFromDom(domEvent), true);
-  }
+  terminate(domEvent, true);
 }
 
 function onBlur(domEvent: FocusEvent) {
   const { relatedTarget, target } = domEvent;
-  const isWindow = target === window;
+  const responderNode = ReactNativeResponder.getResponderNode();
 
   // A pointer can be released outside the window
-  if (isWindow) {
-    clearPointers();
-  }
-
-  if (
-    responder != null &&
-    (isWindow ||
-      ((target as Node).contains(responder.node) &&
-        relatedTarget !== responder.node))
+  if (target === window) {
+    cancelPointers(domEvent);
+    terminate(domEvent, false);
+  } else if (
+    responderNode != null &&
+    (target as Node).contains(responderNode) &&
+    relatedTarget !== responderNode
   ) {
-    terminate(createEventFromDom(domEvent), false);
+    terminate(domEvent, false);
   }
 }
 
 function onScroll(domEvent: Event) {
-  const createEvent = createEventFromDom(domEvent);
-  const isNegotiated = negotiate(
-    scrollNegotiation,
-    domEvent.composedPath(),
-    createEvent
-  );
-  const target = domEvent.target as Node;
+  const [target = domEvent.target] = domEvent.composedPath();
+  const isNegotiated = process('topScroll', domEvent, {
+    ...getTouchPoint(domEvent, 0),
+    target
+  });
+  const responderNode = ReactNativeResponder.getResponderNode();
 
   if (
-    responder != null &&
+    responderNode != null &&
     !isNegotiated &&
     // A scroll with no pointer, or of an ancestor
     (pointers.size === 0 ||
-      (target !== responder.node && target.contains(responder.node)))
+      (target !== responderNode && (target as Node).contains(responderNode)))
   ) {
-    terminate(createEvent, true);
+    terminate(domEvent, true);
   }
 }
 
 function onSelect(domEvent: Event) {
-  if (responder == null && pointers.size === 0) {
+  if (ReactNativeResponder.getResponderNode() == null && pointers.size === 0) {
     return;
   }
 
-  const createEvent = createEventFromDom(domEvent);
   const isSelectionChange = domEvent.type === 'selectionchange';
-  // As in React Native, a selection change negotiates during a touch only
-  const isNegotiated =
-    pointers.size > 0 &&
-    negotiate(
-      selectionNegotiation,
-      isSelectionChange ? getSelectionPath() : domEvent.composedPath(),
-      createEvent
-    );
+  const isNegotiated = process('topSelectionChange', domEvent, {
+    ...getTouchPoint(domEvent, 0),
+    target: isSelectionChange ? getSelectionTarget() : domEvent.target
+  });
 
-  if (responder != null && !isNegotiated && hasValidSelection(domEvent)) {
-    terminate(createEvent, isSelectionChange);
+  if (
+    ReactNativeResponder.getResponderNode() != null &&
+    !isNegotiated &&
+    hasValidSelection(domEvent)
+  ) {
+    terminate(domEvent, isSelectionChange);
   }
 }
 
@@ -497,7 +250,7 @@ export function attachListeners() {
     document.addEventListener('pointermove', guard(onPointerMove));
     document.addEventListener('pointerup', guard(onPointerUp));
     document.addEventListener('pointercancel', guard(onPointerCancel));
-    document.addEventListener('dragstart', guard(onDragStart));
+    document.addEventListener('dragstart', guard(cancelPointers));
     document.addEventListener('contextmenu', guard(onContextMenu));
     document.addEventListener('select', guard(onSelect));
     document.addEventListener('selectionchange', guard(onSelect));
@@ -515,26 +268,25 @@ export function addNode(
   if (node != null) {
     node.__reactResponderId = id;
   }
-  configs.set(id, config);
+  responderConfigs.set(id, config);
 }
 
 export function removeNode(id: number) {
-  if (responder?.node.__reactResponderId === id) {
-    terminate(createEventFromDom({} as Event), false);
+  if (ReactNativeResponder.getResponderNode()?.__reactResponderId === id) {
+    terminate(new Event('terminate'), false);
   }
-  configs.delete(id);
-  rethrowCaughtError();
+  responderConfigs.delete(id);
+  ReactNativeResponder.rethrowCaughtError();
 }
 
 /**
  * Terminates the responder and forgets the active pointers
  */
 export function terminateResponder() {
-  terminate(createEventFromDom({} as Event), false);
-  clearPointers();
-  rethrowCaughtError();
+  const domEvent = new Event('terminate');
+  terminate(domEvent, false);
+  cancelPointers(domEvent);
+  ReactNativeResponder.rethrowCaughtError();
 }
 
-export function getResponderNode(): ResponderNode | null {
-  return responder?.node ?? null;
-}
+export const getResponderNode = ReactNativeResponder.getResponderNode;

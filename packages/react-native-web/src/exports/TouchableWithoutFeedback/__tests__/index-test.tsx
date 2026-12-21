@@ -217,6 +217,7 @@ describe('components/TouchableWithoutFeedback', () => {
       onPress.mockClear();
       act(() => {
         domEvent.pointerdown(element, { x: 50, y: 25 });
+        domEvent.pointermove(element, { x, y: 25 });
         domEvent.pointerup(document.body, { x, y: 25 });
       });
       expect(onPress).toHaveBeenCalledTimes(isPress ? 1 : 0);

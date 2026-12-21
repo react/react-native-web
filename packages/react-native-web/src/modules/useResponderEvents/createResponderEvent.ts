@@ -7,7 +7,10 @@
 
 import getBoundingClientRect from '../../modules/getBoundingClientRect';
 import type { Nullable } from '../../types';
+import type { TouchHistory } from './ResponderTouchHistoryStore';
 import type { ResponderNode } from './utils';
+
+export type { TouchHistory } from './ResponderTouchHistoryStore';
 
 export type Touch = {
   force: number;
@@ -38,34 +41,16 @@ export type NativeTouchEvent = {
   type?: string;
 };
 
-export type TouchRecord = {
-  currentPageX: number;
-  currentPageY: number;
-  currentTimeStamp: number;
-  previousPageX: number;
-  previousPageY: number;
-  previousTimeStamp: number;
-  startPageX: number;
-  startPageY: number;
-  startTimeStamp: number;
-  touchActive: boolean;
-};
-
-export type TouchHistory = Readonly<{
-  indexOfSingleActiveTouch: number;
-  mostRecentTimeStamp: number;
-  numberActiveTouches: number;
-  // Indexed by touch identifier
-  touchBank: Array<TouchRecord>;
-}>;
-
-type DispatchConfig = {
+export type DispatchConfig = {
   registrationName?: string;
   phasedRegistrationNames?: {
     bubbled: string;
     captured: string;
   };
 };
+
+// The DOM event of each native event, for `preventDefault()`
+const domEvents = new WeakMap<NativeTouchEvent, Event>();
 
 /**
  * As in React Native, a responder event is a DOM event that is never
@@ -74,38 +59,27 @@ type DispatchConfig = {
  */
 export class ResponderEvent extends Event {
   declare currentTarget: ResponderNode | null;
+  declare target: EventTarget | null;
   readonly dispatchConfig: DispatchConfig;
   readonly nativeEvent: NativeTouchEvent;
   readonly touchHistory: TouchHistory;
-  private readonly domEvent: Event;
 
   constructor(
-    domEvent: Event,
+    type: string,
+    options: EventInit,
     nativeEvent: NativeTouchEvent,
-    touchHistory: TouchHistory,
-    currentTarget: Nullable<ResponderNode>,
-    dispatchConfig: DispatchConfig
+    dispatchConfig: DispatchConfig,
+    touchHistory: TouchHistory
   ) {
-    const name =
-      dispatchConfig.registrationName ??
-      dispatchConfig.phasedRegistrationNames?.bubbled;
-
-    // Callbacks are called directly on the responder: they do not bubble
-    super(
-      name != null
-        ? name.charAt(2).toLowerCase() + name.slice(3)
-        : domEvent.type,
-      { bubbles: dispatchConfig.registrationName == null, cancelable: true }
-    );
+    super(type, options);
 
     // The DOM defines these as read-only: set them on the event itself
     Object.defineProperties(this, {
-      currentTarget: { value: currentTarget ?? null, writable: true },
-      target: { value: domEvent.target }
+      currentTarget: { value: null, writable: true },
+      target: { value: null, writable: true }
     });
 
     this.dispatchConfig = dispatchConfig;
-    this.domEvent = domEvent;
     this.nativeEvent = nativeEvent;
     this.touchHistory = touchHistory;
   }
@@ -123,8 +97,9 @@ export class ResponderEvent extends Event {
   preventDefault(): void {
     super.preventDefault();
     // On the web, only the DOM event can prevent a browser default
-    if (typeof this.domEvent.preventDefault === 'function') {
-      this.domEvent.preventDefault();
+    const domEvent = domEvents.get(this.nativeEvent);
+    if (typeof domEvent?.preventDefault === 'function') {
+      domEvent.preventDefault();
     }
   }
 }
@@ -179,19 +154,15 @@ export function getTouchPoint(domEvent: Event, identifier: number): TouchPoint {
 }
 
 /**
- * Returns a function that creates a ResponderEvent for each callback. The
- * events of one DOM event share their native event. As in React Native, `locationX` and `locationY` are relative to the target
- * of the touch.
+ * Returns the native event of a DOM event, shared by the events of each
+ * callback. As in React Native, `locationX` and `locationY` are relative to
+ * the target of the touch.
  */
-export function createResponderEventFactory(
+export function createNativeEvent(
   domEvent: Event,
   changed: TouchPoint,
-  active: Iterable<TouchPoint>,
-  touchHistory: TouchHistory
-): (
-  currentTarget: Nullable<ResponderNode>,
-  dispatchConfig: DispatchConfig
-) => ResponderEvent {
+  active: Iterable<TouchPoint>
+): NativeTouchEvent {
   // Measuring causes a layout, so it is done on demand, once per target
   const rects = new Map<
     EventTarget,
@@ -264,14 +235,8 @@ export function createResponderEventFactory(
     type: domEvent.type
   };
 
-  return (currentTarget, dispatchConfig) =>
-    new ResponderEvent(
-      domEvent,
-      nativeEvent,
-      touchHistory,
-      currentTarget,
-      dispatchConfig
-    );
+  domEvents.set(nativeEvent, domEvent);
+  return nativeEvent;
 }
 
 /**
@@ -283,10 +248,13 @@ export default function createResponderEvent(
   touchHistory: TouchHistory = emptyTouchHistory
 ): ResponderEvent {
   const point = getTouchPoint(domEvent, 0);
-  return createResponderEventFactory(
-    domEvent,
-    point,
-    [point],
+  const event = new ResponderEvent(
+    domEvent.type,
+    { bubbles: true, cancelable: true },
+    createNativeEvent(domEvent, point, [point]),
+    {},
     touchHistory
-  )(null, {});
+  );
+  event.target = domEvent.target;
+  return event;
 }

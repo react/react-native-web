@@ -6,33 +6,27 @@
  */
 
 import isSelectionValid from '../../modules/isSelectionValid';
+import type { ResponderConfig } from './ResponderSystem';
 
 export type ResponderNode = HTMLElement & { __reactResponderId?: number };
 
-/**
- * The registered nodes of an event path, deepest first
- */
-export function getResponderPath(
-  eventPath: ReadonlyArray<EventTarget>
-): Array<ResponderNode> {
-  return eventPath.filter(
-    (node): node is ResponderNode =>
-      (node as ResponderNode).__reactResponderId != null
-  );
+// The config of each registered node, by id
+export const responderConfigs = new Map<number, ResponderConfig>();
+
+export function getResponderConfig(
+  node: ResponderNode
+): ResponderConfig | undefined {
+  const id = node.__reactResponderId;
+  return id != null ? responderConfigs.get(id) : undefined;
 }
 
 /**
- * The 'selectionchange' event targets the document: start the path from the
- * node where the selection starts
+ * The 'selectionchange' event targets the document: use the node where the
+ * selection starts
  */
-export function getSelectionPath(): Array<EventTarget> {
-  const path: Array<EventTarget> = [];
-  let node = window.getSelection()?.anchorNode ?? null;
-  while (node != null) {
-    path.push(node);
-    node = node.parentNode;
-  }
-  return path;
+export function getSelectionTarget(): Element | null {
+  const node = window.getSelection()?.anchorNode ?? null;
+  return node instanceof Element ? node : (node?.parentElement ?? null);
 }
 
 /**

@@ -5,12 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import type { MouseEvent } from 'react';
+import type * as RN from 'react-native';
 
-import InteractionManager from '../../modules/InteractionManager';
 import TouchHistoryMath from '../../modules/TouchHistoryMath';
 import type { Nullable } from '../../types';
-import type { PressEvent } from '../../types/events';
 
 const currentCentroidXOfTouchesChangedAfter =
   TouchHistoryMath.currentCentroidXOfTouchesChangedAfter;
@@ -23,13 +21,21 @@ const previousCentroidYOfTouchesChangedAfter =
 const currentCentroidX = TouchHistoryMath.currentCentroidX;
 const currentCentroidY = TouchHistoryMath.currentCentroidY;
 
+type PanResponderGestureState = RN.PanResponderGestureState & {
+  /**
+   * All `gestureState` accounts for timeStamps up until this value
+   *
+   * @private
+   */
+  _accountsForMovesUpTo: number;
+};
+
+type GestureResponderHandlerMethods = RN.PanResponderInstance['panHandlers'];
+
 /**
- * `PanResponder` reconciles several touches into a single gesture. It makes
- * single-touch gestures resilient to extra touches, and can be used to
- * recognize simple multi-touch gestures.
- *
- * By default, `PanResponder` holds an `InteractionManager` handle to block
- * long-running JS events from interrupting active gestures.
+ * Reconciles several touches into a single gesture. Makes single-touch
+ * gestures resilient to extra touches and can recognize basic multi-touch
+ * gestures.
  *
  * It provides a predictable wrapper of the responder handlers provided by the
  * [gesture responder system](docs/gesture-responder-system.html).
@@ -69,7 +75,9 @@ const currentCentroidY = TouchHistoryMath.currentCentroidY;
  *
  * ### Basic Usage
  *
- * ```
+ * Example:
+ *
+ * ```tsx
  *   componentWillMount: function() {
  *     this._panResponder = PanResponder.create({
  *       // Ask to be the responder:
@@ -118,108 +126,12 @@ const currentCentroidY = TouchHistoryMath.currentCentroidY;
  * ### Working Example
  *
  * To see it in action, try the
- * [PanResponder example in RNTester](https://github.com/facebook/react-native/blob/master/RNTester/js/PanResponderExample.js)
+ * [PanResponder example in RNTester](https://github.com/facebook/react-native/blob/HEAD/packages/rn-tester/js/examples/PanResponder/PanResponderExample.js)
+ *
+ * @see https://reactnative.dev/docs/panresponder
  */
-
-export type GestureState = {
-  /**
-   * ID of the gestureState - persisted as long as there at least one touch on screen
-   */
-  stateID: number;
-
-  /**
-   * The latest screen coordinates of the recently-moved touch
-   */
-  moveX: number;
-
-  /**
-   * The latest screen coordinates of the recently-moved touch
-   */
-  moveY: number;
-
-  /**
-   * The screen coordinates of the responder grant
-   */
-  x0: number;
-
-  /**
-   * The screen coordinates of the responder grant
-   */
-  y0: number;
-
-  /**
-   * Accumulated distance of the gesture since the touch started
-   */
-  dx: number;
-
-  /**
-   * Accumulated distance of the gesture since the touch started
-   */
-  dy: number;
-
-  /**
-   * Current velocity of the gesture
-   */
-  vx: number;
-
-  /**
-   * Current velocity of the gesture
-   */
-  vy: number;
-
-  /**
-   * Number of touches currently on screen
-   */
-  numberActiveTouches: number;
-
-  /**
-   * All `gestureState` accounts for timeStamps up until this value
-   *
-   * @private
-   */
-  _accountsForMovesUpTo: number;
-};
-
-type ActiveCallback = (
-  event: PressEvent,
-  gestureState: GestureState
-) => boolean;
-
-type InteractionState = {
-  handle: Nullable<number>;
-  shouldCancelClick: boolean;
-  timeout: Nullable<number>;
-};
-
-type PassiveCallback = (
-  event: PressEvent,
-  gestureState: GestureState
-) => unknown;
-
-type PanResponderConfig = Readonly<{
-  onMoveShouldSetPanResponder?: ActiveCallback;
-  onMoveShouldSetPanResponderCapture?: ActiveCallback;
-  onStartShouldSetPanResponder?: ActiveCallback;
-  onStartShouldSetPanResponderCapture?: ActiveCallback;
-  /**
-   * The body of `onResponderGrant` returns a bool, but the vast majority of
-   * callsites return void and this TODO notice is found in it:
-   *   TODO: t7467124 investigate if this can be removed
-   */
-  onPanResponderGrant?: PassiveCallback | ActiveCallback;
-  onPanResponderReject?: PassiveCallback;
-  onPanResponderStart?: PassiveCallback;
-  onPanResponderEnd?: PassiveCallback;
-  onPanResponderRelease?: PassiveCallback;
-  onPanResponderMove?: PassiveCallback;
-  onPanResponderTerminate?: PassiveCallback;
-  onPanResponderTerminationRequest?: ActiveCallback;
-  onShouldBlockNativeResponder?: ActiveCallback;
-}>;
-
 const PanResponder = {
   /**
-   *
    * A graphical explanation of the touch data flow:
    *
    * +----------------------------+             +--------------------------------+
@@ -281,7 +193,7 @@ const PanResponder = {
    * - vx/vy: Velocity.
    */
 
-  _initializeGestureState(gestureState: GestureState) {
+  _initializeGestureState(gestureState: PanResponderGestureState) {
     gestureState.moveX = 0;
     gestureState.moveY = 0;
     gestureState.x0 = 0;
@@ -320,8 +232,8 @@ const PanResponder = {
    * avoids more dispatches than necessary.
    */
   _updateGestureStateOnMove(
-    gestureState: GestureState,
-    touchHistory: PressEvent['touchHistory']
+    gestureState: PanResponderGestureState,
+    touchHistory: RN.GestureResponderEvent['touchHistory']
   ) {
     gestureState.numberActiveTouches = touchHistory.numberActiveTouches;
     gestureState.moveX = currentCentroidXOfTouchesChangedAfter(
@@ -358,11 +270,14 @@ const PanResponder = {
   },
 
   /**
+   * Create a `PanResponder` instance with a config of gesture callback
+   * handlers.
+   *
    * @param {object} config Enhanced versions of all of the responder callbacks
    * that provide not only the typical `ResponderSyntheticEvent`, but also the
    * `PanResponder` gesture state.  Simply replace the word `Responder` with
    * `PanResponder` in each of the typical `onResponder*` callbacks. For
-   * example, the `config` object would look like:
+   * example, the `config` object looks like:
    *
    *  - `onMoveShouldSetPanResponder: (e, gestureState) => {...}`
    *  - `onMoveShouldSetPanResponderCapture: (e, gestureState) => {...}`
@@ -389,31 +304,11 @@ const PanResponder = {
    *  accordingly. (numberActiveTouches) may not be totally accurate unless you
    *  are the responder.
    */
-  create(config: PanResponderConfig): {
+  create(config: RN.PanResponderCallbacks): {
     getInteractionHandle: () => Nullable<number>;
-    panHandlers: {
-      onClickCapture: (event: MouseEvent<HTMLElement>) => void;
-      onMoveShouldSetResponder: (event: PressEvent) => boolean;
-      onMoveShouldSetResponderCapture: (event: PressEvent) => boolean;
-      onResponderEnd: (event: PressEvent) => void;
-      onResponderGrant: (event: PressEvent) => boolean;
-      onResponderMove: (event: PressEvent) => void;
-      onResponderReject: (event: PressEvent) => void;
-      onResponderRelease: (event: PressEvent) => void;
-      onResponderStart: (event: PressEvent) => void;
-      onResponderTerminate: (event: PressEvent) => void;
-      onResponderTerminationRequest: (event: PressEvent) => boolean;
-      onStartShouldSetResponder: (event: PressEvent) => boolean;
-      onStartShouldSetResponderCapture: (event: PressEvent) => boolean;
-    };
+    panHandlers: GestureResponderHandlerMethods;
   } {
-    const interactionState: InteractionState = {
-      handle: null,
-      shouldCancelClick: false,
-      timeout: null
-    };
-
-    const gestureState: GestureState = {
+    const gestureState: PanResponderGestureState = {
       // Useful for debugging
       stateID: Math.random(),
       moveX: 0,
@@ -427,32 +322,20 @@ const PanResponder = {
       numberActiveTouches: 0,
       _accountsForMovesUpTo: 0
     };
-    const panHandlers: {
-      onClickCapture: (event: MouseEvent<HTMLElement>) => void;
-      onMoveShouldSetResponder: (event: PressEvent) => boolean;
-      onMoveShouldSetResponderCapture: (event: PressEvent) => boolean;
-      onResponderEnd: (event: PressEvent) => void;
-      onResponderGrant: (event: PressEvent) => boolean;
-      onResponderMove: (event: PressEvent) => void;
-      onResponderReject: (event: PressEvent) => void;
-      onResponderRelease: (event: PressEvent) => void;
-      onResponderStart: (event: PressEvent) => void;
-      onResponderTerminate: (event: PressEvent) => void;
-      onResponderTerminationRequest: (event: PressEvent) => boolean;
-      onStartShouldSetResponder: (event: PressEvent) => boolean;
-      onStartShouldSetResponderCapture: (event: PressEvent) => boolean;
-    } = {
-      onStartShouldSetResponder(event: PressEvent): boolean {
+    const panHandlers: GestureResponderHandlerMethods = {
+      onStartShouldSetResponder(event: RN.GestureResponderEvent): boolean {
         return config.onStartShouldSetPanResponder == null
           ? false
           : config.onStartShouldSetPanResponder(event, gestureState);
       },
-      onMoveShouldSetResponder(event: PressEvent): boolean {
+      onMoveShouldSetResponder(event: RN.GestureResponderEvent): boolean {
         return config.onMoveShouldSetPanResponder == null
           ? false
           : config.onMoveShouldSetPanResponder(event, gestureState);
       },
-      onStartShouldSetResponderCapture(event: PressEvent): boolean {
+      onStartShouldSetResponderCapture(
+        event: RN.GestureResponderEvent
+      ): boolean {
         // TODO: Actually, we should reinitialize the state any time
         // touches.length increases from 0 active to > 0 active.
         if (event.nativeEvent.touches.length === 1) {
@@ -465,7 +348,9 @@ const PanResponder = {
           : false;
       },
 
-      onMoveShouldSetResponderCapture(event: PressEvent): boolean {
+      onMoveShouldSetResponderCapture(
+        event: RN.GestureResponderEvent
+      ): boolean {
         const touchHistory = event.touchHistory;
         // Responder system incorrectly dispatches should* to current responder
         // Filter out any touch moves past the first one - we would have
@@ -482,15 +367,7 @@ const PanResponder = {
           : false;
       },
 
-      onResponderGrant(event: PressEvent): boolean {
-        if (!interactionState.handle) {
-          interactionState.handle =
-            InteractionManager.createInteractionHandle();
-        }
-        if (interactionState.timeout) {
-          clearInteractionTimeout(interactionState);
-        }
-        interactionState.shouldCancelClick = true;
+      onResponderGrant(event: RN.GestureResponderEvent): boolean {
         gestureState.x0 = currentCentroidX(event.touchHistory);
         gestureState.y0 = currentCentroidY(event.touchHistory);
         gestureState.dx = 0;
@@ -504,27 +381,16 @@ const PanResponder = {
           : config.onShouldBlockNativeResponder(event, gestureState);
       },
 
-      onResponderReject(event: PressEvent): void {
-        clearInteractionHandle(
-          interactionState,
-          config.onPanResponderReject,
-          event,
-          gestureState
-        );
+      onResponderReject(event: RN.GestureResponderEvent): void {
+        config.onPanResponderReject?.call(undefined, event, gestureState);
       },
 
-      onResponderRelease(event: PressEvent): void {
-        clearInteractionHandle(
-          interactionState,
-          config.onPanResponderRelease,
-          event,
-          gestureState
-        );
-        setInteractionTimeout(interactionState);
+      onResponderRelease(event: RN.GestureResponderEvent): void {
+        config.onPanResponderRelease?.call(undefined, event, gestureState);
         PanResponder._initializeGestureState(gestureState);
       },
 
-      onResponderStart(event: PressEvent): void {
+      onResponderStart(event: RN.GestureResponderEvent): void {
         const touchHistory = event.touchHistory;
         gestureState.numberActiveTouches = touchHistory.numberActiveTouches;
         if (config.onPanResponderStart) {
@@ -532,7 +398,7 @@ const PanResponder = {
         }
       },
 
-      onResponderMove(event: PressEvent): void {
+      onResponderMove(event: RN.GestureResponderEvent): void {
         const touchHistory = event.touchHistory;
         // Guard against the dispatch of two touch moves when there are two
         // simultaneously changed touches.
@@ -550,81 +416,32 @@ const PanResponder = {
         }
       },
 
-      onResponderEnd(event: PressEvent): void {
+      onResponderEnd(event: RN.GestureResponderEvent): void {
         const touchHistory = event.touchHistory;
         gestureState.numberActiveTouches = touchHistory.numberActiveTouches;
-        clearInteractionHandle(
-          interactionState,
-          config.onPanResponderEnd,
-          event,
-          gestureState
-        );
+        config.onPanResponderEnd?.call(undefined, event, gestureState);
       },
 
-      onResponderTerminate(event: PressEvent): void {
-        clearInteractionHandle(
-          interactionState,
-          config.onPanResponderTerminate,
-          event,
-          gestureState
-        );
-        setInteractionTimeout(interactionState);
+      onResponderTerminate(event: RN.GestureResponderEvent): void {
+        config.onPanResponderTerminate?.call(undefined, event, gestureState);
         PanResponder._initializeGestureState(gestureState);
       },
 
-      onResponderTerminationRequest(event: PressEvent): boolean {
+      onResponderTerminationRequest(event: RN.GestureResponderEvent): boolean {
         return config.onPanResponderTerminationRequest == null
           ? true
           : config.onPanResponderTerminationRequest(event, gestureState);
-      },
-
-      // We do not want to trigger 'click' activated gestures or native behaviors
-      // on any pan target that is under a mouse cursor when it is released.
-      // Browsers will natively cancel 'click' events on a target if a non-mouse
-      // active pointer moves.
-      onClickCapture: (event: MouseEvent<HTMLElement>): void => {
-        if (interactionState.shouldCancelClick === true) {
-          event.stopPropagation();
-          event.preventDefault();
-        }
       }
     };
-
     return {
       panHandlers,
       getInteractionHandle(): Nullable<number> {
-        return interactionState.handle;
+        // TODO: Deprecate and delete this method.
+        return null;
       }
     };
   }
 };
-
-function clearInteractionHandle(
-  interactionState: InteractionState,
-  callback: Nullable<ActiveCallback | PassiveCallback>,
-  event: PressEvent,
-  gestureState: GestureState
-) {
-  if (interactionState.handle) {
-    InteractionManager.clearInteractionHandle(interactionState.handle);
-    interactionState.handle = null;
-  }
-  if (callback) {
-    callback(event, gestureState);
-  }
-}
-
-function clearInteractionTimeout(interactionState: InteractionState) {
-  if (interactionState.timeout != null) {
-    clearTimeout(interactionState.timeout);
-  }
-}
-
-function setInteractionTimeout(interactionState: InteractionState) {
-  interactionState.timeout = setTimeout(() => {
-    interactionState.shouldCancelClick = false;
-  }, 250);
-}
 
 export type PanResponderInstance = ReturnType<(typeof PanResponder)['create']>;
 
