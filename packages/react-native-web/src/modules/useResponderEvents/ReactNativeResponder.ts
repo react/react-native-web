@@ -10,8 +10,12 @@ import {
   type NativeTouchEvent,
   ResponderEvent
 } from './createResponderEvent';
+import type { ResponderConfig } from './ResponderSystem';
 import ResponderTouchHistoryStore, {
-  type TopLevelType
+  type TopLevelType,
+  isEndish,
+  isMoveish,
+  isStartish
 } from './ResponderTouchHistoryStore';
 import { type ResponderNode, getResponderConfig } from './utils';
 
@@ -28,8 +32,10 @@ function getHandler(
   node: ResponderNode,
   propName: string
 ): ((event: ResponderEvent) => unknown) | undefined {
-  const config: Record<string, unknown> = getResponderConfig(node) ?? {};
-  const handler = config[propName];
+  const config = getResponderConfig(node) as
+    | Record<string, unknown>
+    | undefined;
+  const handler = config?.[propName];
   if (typeof handler === 'function') {
     const typedHandler = handler as (event: ResponderEvent) => unknown;
     return typedHandler;
@@ -39,66 +45,15 @@ function getHandler(
 
 // The currently active responder
 let responderNode: ResponderNode | null = null;
+// On the web, the responder and its registered ancestors, deepest first
+let responderPath: Array<ResponderNode> = [];
 
-/**
- * Count of current touches. A textInput should become responder iff the
- * selection changes while there is a touch on the screen.
- */
-let trackedTouchCount = 0;
-
-function isStartish(topLevelType: TopLevelType): boolean {
-  return topLevelType === 'topTouchStart';
-}
-
-function isMoveish(topLevelType: TopLevelType): boolean {
-  return topLevelType === 'topTouchMove';
-}
-
-function isEndish(topLevelType: TopLevelType): boolean {
-  return topLevelType === 'topTouchEnd' || topLevelType === 'topTouchCancel';
-}
-
-// On the web, the walk goes from a shadow root to its host
-function getResponderParentElement(node: ResponderNode): ResponderNode | null {
-  const { parentElement, parentNode } = node;
-  return (
-    parentElement ??
-    (parentNode instanceof ShadowRoot
-      ? (parentNode.host as ResponderNode)
-      : null)
-  );
-}
-
-/**
- * Return the lowest common ancestor of A and B, or null if they are in
- * different trees.
- */
-function getLowestCommonAncestor(
-  instA: ResponderNode,
-  instB: ResponderNode
-): ResponderNode | null {
-  // Fast paths using contains (backed by native compareDocumentPosition)
-  if (instA.contains(instB)) {
-    return instA;
-  }
-  if (instB.contains(instA)) {
-    return instB;
-  }
-
-  // Walk up from A until we find an ancestor that contains B
-  let current = getResponderParentElement(instA);
-  while (current != null) {
-    if (current.contains(instB)) {
-      return current;
-    }
-    current = getResponderParentElement(current);
-  }
-
-  return null;
-}
-
-function changeResponder(nextNode: ResponderNode | null): void {
+function changeResponder(
+  nextNode: ResponderNode | null,
+  nextPath: Array<ResponderNode>
+): void {
   responderNode = nextNode;
+  responderPath = nextPath;
 }
 
 type ShouldSetEventName =
@@ -107,15 +62,8 @@ type ShouldSetEventName =
   | 'selectionChangeShouldSetResponder'
   | 'scrollShouldSetResponder';
 
-type DirectEventName =
-  | 'responderStart'
-  | 'responderMove'
-  | 'responderEnd'
-  | 'responderRelease'
-  | 'responderTerminationRequest'
-  | 'responderGrant'
-  | 'responderReject'
-  | 'responderTerminate';
+// On the web, direct events are named by their prop
+type DirectEventName = Extract<keyof ResponderConfig, `onResponder${string}`>;
 
 /**
  * Determine the negotiation event name for a given topLevelType.
@@ -132,10 +80,7 @@ function getShouldSetEventName(topLevelType: TopLevelType): ShouldSetEventName {
   }
 }
 
-const responderEventTypes: Record<
-  ShouldSetEventName | DirectEventName,
-  DispatchConfig
-> = {
+const responderEventTypes: Record<ShouldSetEventName, DispatchConfig> = {
   /**
    * On a `touchStart`/`mouseDown`, is it desired that this element become the
    * responder?
@@ -182,108 +127,80 @@ const responderEventTypes: Record<
       bubbled: 'onMoveShouldSetResponder',
       captured: 'onMoveShouldSetResponderCapture'
     }
-  },
-
-  /**
-   * Direct responder events dispatched directly to responder. Do not bubble.
-   */
-  responderStart: { registrationName: 'onResponderStart' },
-  responderMove: { registrationName: 'onResponderMove' },
-  responderEnd: { registrationName: 'onResponderEnd' },
-  responderRelease: { registrationName: 'onResponderRelease' },
-  responderTerminationRequest: {
-    registrationName: 'onResponderTerminationRequest'
-  },
-  responderGrant: { registrationName: 'onResponderGrant' },
-  responderReject: { registrationName: 'onResponderReject' },
-  responderTerminate: { registrationName: 'onResponderTerminate' }
+  }
 };
 
 /**
- * Run negotiation by walking the element tree. Performs capture phase
- * (root→target) then bubble phase (target→root), calling handlers from
- * the registered configs. The first handler that returns `true` wins.
+ * Run negotiation on the registered nodes of the event path. Performs capture
+ * phase (root→target) then bubble phase (target→root), calling handlers from
+ * the registered configs. The first handler that returns `true` wins. On the
+ * web, returns the winner and its registered ancestors.
  */
 function negotiateResponder(
   target: ResponderNode,
+  eventPath: ReadonlyArray<EventTarget>,
   topLevelType: TopLevelType,
   nativeEvent: NativeTouchEvent
-): ResponderNode | null {
+): Array<ResponderNode> | null {
   const shouldSetEventName = getShouldSetEventName(topLevelType);
 
-  // Determine the negotiation dispatch target
-  let negotiationNode: ResponderNode | null;
-  let skipSelf = false;
-  if (responderNode == null) {
-    negotiationNode = target;
-  } else {
-    negotiationNode = getLowestCommonAncestor(responderNode, target);
-    if (negotiationNode == null) {
+  // The registered nodes of the event path, deepest first
+  let path = eventPath.filter(
+    (node): node is ResponderNode =>
+      getResponderConfig(node as ResponderNode) != null
+  );
+
+  // With a responder, negotiate from the lowest common ancestor, without the
+  // responder itself
+  if (responderNode != null) {
+    const index = path.findIndex((node) => responderPath.includes(node));
+    if (index === -1) {
       return null;
     }
-    if (negotiationNode === responderNode) {
-      skipSelf = true;
-    }
-  }
-
-  const dispatchNode = skipSelf
-    ? getResponderParentElement(negotiationNode)
-    : negotiationNode;
-  if (dispatchNode == null) {
-    return null;
-  }
-
-  // Build ancestor path (root to dispatch node)
-  const path: Array<ResponderNode> = [];
-  let node: ResponderNode | null = dispatchNode;
-  while (node != null) {
-    path.unshift(node);
-    node = getResponderParentElement(node);
+    path = path.slice(path[index] === responderNode ? index + 1 : index);
   }
 
   const dispatchConfig = responderEventTypes[shouldSetEventName];
-  const event = new ResponderEvent(
-    shouldSetEventName,
-    { bubbles: true, cancelable: true },
-    nativeEvent,
-    dispatchConfig,
-    ResponderTouchHistoryStore.touchHistory
-  );
-  event.target = target;
-
-  // Use prop names from the dispatch config
   const { phasedRegistrationNames } = dispatchConfig;
   if (phasedRegistrationNames == null) {
     return null;
   }
-  const bubblePropName = phasedRegistrationNames.bubbled;
-  const capturePropName = phasedRegistrationNames.captured;
+
+  // The event is created for the first handler only
+  let event: ResponderEvent | null = null;
+  const wants = (node: ResponderNode, propName: string): boolean => {
+    const handler = getHandler(node, propName);
+    if (handler == null) {
+      return false;
+    }
+    event ??= new ResponderEvent(
+      shouldSetEventName,
+      { bubbles: true, cancelable: true },
+      nativeEvent,
+      dispatchConfig,
+      ResponderTouchHistoryStore.touchHistory
+    );
+    event.target = target;
+    event.currentTarget = node;
+    const result = handler(event) === true;
+    event.currentTarget = null;
+    return result;
+  };
 
   // Capture phase: root → target
-  for (const currentNode of path) {
-    const handler = getHandler(currentNode, capturePropName);
-    if (handler != null) {
-      event.currentTarget = currentNode;
-      if (handler(event) === true) {
-        event.currentTarget = null;
-        return currentNode;
-      }
+  for (let i = path.length - 1; i >= 0; i--) {
+    if (wants(path[i] as ResponderNode, phasedRegistrationNames.captured)) {
+      return path.slice(i);
     }
   }
 
   // Bubble phase: target → root
-  for (const currentNode of [...path].reverse()) {
-    const handler = getHandler(currentNode, bubblePropName);
-    if (handler != null) {
-      event.currentTarget = currentNode;
-      if (handler(event) === true) {
-        event.currentTarget = null;
-        return currentNode;
-      }
+  for (let i = 0; i < path.length; i++) {
+    if (wants(path[i] as ResponderNode, phasedRegistrationNames.bubbled)) {
+      return path.slice(i);
     }
   }
 
-  event.currentTarget = null;
   return null;
 }
 
@@ -312,25 +229,21 @@ export function rethrowCaughtError(): void {
  */
 function dispatchResponderEvent(
   node: ResponderNode,
-  eventName: DirectEventName,
+  registrationName: DirectEventName,
   nativeEvent: NativeTouchEvent,
   eventTarget: EventTarget | null
 ): unknown {
-  const dispatchConfig = responderEventTypes[eventName];
-  const { registrationName } = dispatchConfig;
-  if (registrationName == null) {
-    return undefined;
-  }
   const handler = getHandler(node, registrationName);
   if (handler == null) {
     return undefined;
   }
 
+  // The event type is the prop name without "on", e.g. 'responderGrant'
   const event = new ResponderEvent(
-    eventName,
+    registrationName.charAt(2).toLowerCase() + registrationName.slice(3),
     { bubbles: false, cancelable: true },
     nativeEvent,
-    dispatchConfig,
+    { registrationName },
     ResponderTouchHistoryStore.touchHistory
   );
 
@@ -356,12 +269,17 @@ function dispatchResponderEvent(
  */
 function canTriggerTransfer(
   topLevelType: TopLevelType,
-  target: ResponderNode | null
+  target: ResponderNode | null,
+  nativeEvent: NativeTouchEvent
 ): boolean {
+  // A text input should become responder iff the selection changes while
+  // there is a touch on the screen. On the web, the touches are the active
+  // pointers.
   return (
     target != null &&
     (topLevelType === 'topScroll' ||
-      (trackedTouchCount > 0 && topLevelType === 'topSelectionChange') ||
+      (nativeEvent.touches.length > 0 &&
+        topLevelType === 'topSelectionChange') ||
       isStartish(topLevelType) ||
       isMoveish(topLevelType))
   );
@@ -507,30 +425,15 @@ to return true:wantsResponderID|                            |
                                +                            + */
 
 /**
- * Process a native event through the responder system. On the web, returns
- * whether a view asked to become the responder.
+ * Process a native event through the responder system. On the web, the event
+ * path is the `composedPath()` of the DOM event, deepest first, and the
+ * function returns whether a view asked to become the responder.
  */
 export function processResponderEvent(
   topLevelType: TopLevelType,
-  eventTarget: EventTarget | null,
+  eventPath: ReadonlyArray<EventTarget>,
   nativeEvent: NativeTouchEvent
 ): boolean {
-  // Track touch count
-  if (isStartish(topLevelType)) {
-    trackedTouchCount += 1;
-  } else if (isEndish(topLevelType)) {
-    if (trackedTouchCount >= 0) {
-      trackedTouchCount -= 1;
-    } else {
-      if (process.env.NODE_ENV !== 'production') {
-        console.warn(
-          'Ended a touch event which was not counted in `trackedTouchCount`.'
-        );
-      }
-      return false;
-    }
-  }
-
   if (
     isStartish(topLevelType) ||
     isMoveish(topLevelType) ||
@@ -539,19 +442,30 @@ export function processResponderEvent(
     ResponderTouchHistoryStore.recordTouchTrack(topLevelType, nativeEvent);
   }
 
+  const [eventTarget] = eventPath;
   const target =
     eventTarget instanceof Element ? (eventTarget as ResponderNode) : null;
 
   // Negotiation: determine if a new responder should be set
   let wantsResponderNode: ResponderNode | null = null;
-  if (canTriggerTransfer(topLevelType, target) && target != null) {
-    wantsResponderNode = negotiateResponder(target, topLevelType, nativeEvent);
+  if (canTriggerTransfer(topLevelType, target, nativeEvent) && target != null) {
+    const wantsResponderPath = negotiateResponder(
+      target,
+      eventPath,
+      topLevelType,
+      nativeEvent
+    );
+    wantsResponderNode = wantsResponderPath?.[0] ?? null;
 
-    if (wantsResponderNode != null && wantsResponderNode !== responderNode) {
+    if (
+      wantsResponderPath != null &&
+      wantsResponderNode != null &&
+      wantsResponderNode !== responderNode
+    ) {
       // A new view wants to become responder.
       dispatchResponderEvent(
         wantsResponderNode,
-        'responderGrant',
+        'onResponderGrant',
         nativeEvent,
         target
       );
@@ -562,7 +476,7 @@ export function processResponderEvent(
         // onResponderTerminationRequest returning false means refuse.
         const terminationResult = dispatchResponderEvent(
           currentResponder,
-          'responderTerminationRequest',
+          'onResponderTerminationRequest',
           nativeEvent,
           target
         );
@@ -571,21 +485,21 @@ export function processResponderEvent(
         if (shouldSwitch) {
           dispatchResponderEvent(
             currentResponder,
-            'responderTerminate',
+            'onResponderTerminate',
             nativeEvent,
             target
           );
-          changeResponder(wantsResponderNode);
+          changeResponder(wantsResponderNode, wantsResponderPath);
         } else {
           dispatchResponderEvent(
             wantsResponderNode,
-            'responderReject',
+            'onResponderReject',
             nativeEvent,
             target
           );
         }
       } else {
-        changeResponder(wantsResponderNode);
+        changeResponder(wantsResponderNode, wantsResponderPath);
       }
     }
   }
@@ -596,21 +510,21 @@ export function processResponderEvent(
     if (isStartish(topLevelType)) {
       dispatchResponderEvent(
         activeResponder,
-        'responderStart',
+        'onResponderStart',
         nativeEvent,
         target
       );
     } else if (isMoveish(topLevelType)) {
       dispatchResponderEvent(
         activeResponder,
-        'responderMove',
+        'onResponderMove',
         nativeEvent,
         target
       );
     } else if (isEndish(topLevelType)) {
       dispatchResponderEvent(
         activeResponder,
-        'responderEnd',
+        'onResponderEnd',
         nativeEvent,
         target
       );
@@ -618,19 +532,19 @@ export function processResponderEvent(
       if (topLevelType === 'topTouchCancel') {
         dispatchResponderEvent(
           activeResponder,
-          'responderTerminate',
+          'onResponderTerminate',
           nativeEvent,
           target
         );
-        changeResponder(null);
+        changeResponder(null, []);
       } else if (noResponderTouches(nativeEvent)) {
         dispatchResponderEvent(
           activeResponder,
-          'responderRelease',
+          'onResponderRelease',
           nativeEvent,
           target
         );
-        changeResponder(null);
+        changeResponder(null, []);
       }
     }
   }
@@ -655,7 +569,7 @@ export function terminateResponder(
     isRequest &&
     dispatchResponderEvent(
       currentResponder,
-      'responderTerminationRequest',
+      'onResponderTerminationRequest',
       nativeEvent,
       eventTarget
     ) === false
@@ -664,11 +578,11 @@ export function terminateResponder(
   }
   dispatchResponderEvent(
     currentResponder,
-    'responderTerminate',
+    'onResponderTerminate',
     nativeEvent,
     eventTarget
   );
-  changeResponder(null);
+  changeResponder(null, []);
 }
 
 export function getResponderNode(): ResponderNode | null {

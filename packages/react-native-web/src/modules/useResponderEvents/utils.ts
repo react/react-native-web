@@ -21,12 +21,19 @@ export function getResponderConfig(
 }
 
 /**
- * The 'selectionchange' event targets the document: use the node where the
- * selection starts
+ * The 'selectionchange' event targets the document: start the path from the
+ * element where the selection starts
  */
-export function getSelectionTarget(): Element | null {
-  const node = window.getSelection()?.anchorNode ?? null;
-  return node instanceof Element ? node : (node?.parentElement ?? null);
+export function getSelectionPath(): Array<EventTarget> {
+  const path: Array<EventTarget> = [];
+  const anchor = window.getSelection()?.anchorNode ?? null;
+  let node =
+    anchor instanceof Element ? anchor : (anchor?.parentElement ?? null);
+  while (node != null) {
+    path.push(node);
+    node = node.parentElement;
+  }
+  return path;
 }
 
 /**

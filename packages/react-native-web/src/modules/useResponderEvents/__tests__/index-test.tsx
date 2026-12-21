@@ -1865,6 +1865,59 @@ describe('useResponderEvents', () => {
     expect(getResponderNode()).toBe(targetRef.current);
   });
 
+  test('a selection change negotiates through the ancestors of the selection', () => {
+    const parentRef = createRef<HTMLDivElement>();
+    const textRef = createRef<HTMLSpanElement>();
+    const onSelectionChangeShouldSetResponder = vi.fn(() => true);
+    const Component = () => {
+      useResponderEvents(parentRef, { onSelectionChangeShouldSetResponder });
+      return (
+        <div ref={parentRef}>
+          <div>
+            <span ref={textRef}>text selection test</span>
+          </div>
+        </div>
+      );
+    };
+    render(<Component />);
+    const text = textRef.current?.firstChild;
+    assert(text != null);
+    act(() => {
+      domEvent.pointerdown(textRef.current, { pointerType: 'touch' });
+      window.getSelection()?.setBaseAndExtent(text, 0, text, 4);
+      domEvent.selectionchange();
+    });
+    expect(onSelectionChangeShouldSetResponder).toHaveBeenCalledOnce();
+    expect(getResponderNode()).toBe(parentRef.current);
+  });
+
+  test('a second pointer with no registered common ancestor does not negotiate', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const siblingRef = createRef<HTMLDivElement>();
+    const onSiblingGrant = vi.fn();
+    const Component = () => {
+      useResponderEvents(targetRef, { onStartShouldSetResponder: () => true });
+      useResponderEvents(siblingRef, {
+        onResponderGrant: onSiblingGrant,
+        onStartShouldSetResponder: () => true
+      });
+      return (
+        <div>
+          <div ref={targetRef} />
+          <div ref={siblingRef} />
+        </div>
+      );
+    };
+    render(<Component />);
+    domEvent.pointerdown(targetRef.current, { pointerType: 'touch' });
+    domEvent.pointerdown(siblingRef.current, {
+      pointerType: 'touch',
+      pointerId: 2
+    });
+    expect(onSiblingGrant).not.toHaveBeenCalled();
+    expect(getResponderNode()).toBe(targetRef.current);
+  });
+
   test('a text input selection negotiates during a touch, as in React Native', () => {
     const inputRef = createRef<HTMLInputElement>();
     const onSelectionChangeShouldSetResponder = vi.fn(() => true);

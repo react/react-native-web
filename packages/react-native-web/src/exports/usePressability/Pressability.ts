@@ -11,12 +11,12 @@ import type * as RN from 'react-native';
 
 import createResponderEvent from '../../modules/useResponderEvents/createResponderEvent';
 import type { Nullable } from '../../types';
-import { isHoverEnabled } from './HoverState';
 
 type BlurEvent = RN.BlurEvent;
 type FocusEvent = RN.FocusEvent;
 type GestureResponderEvent = RN.GestureResponderEvent;
 type MouseEvent = RN.MouseEvent;
+type PointerEvent = RN.PointerEvent;
 
 export type PressabilityConfig = RN.PressabilityConfig;
 export type EventHandlers = RN.PressabilityEventHandlers;
@@ -349,8 +349,6 @@ export default class Pressability {
       },
 
       onResponderGrant: (event: GestureResponderEvent): boolean => {
-        event.persist();
-
         this._cancelPressOutDelayTimeout();
 
         this._responderID = event.currentTarget as unknown as HTMLElement;
@@ -443,40 +441,42 @@ export default class Pressability {
       }
     };
 
-    const mouseEventHandlers = {
-      onMouseEnter: (event: MouseEvent): void => {
-        if (isHoverEnabled()) {
+    // On the web, a touch does not hover, as on iOS and Android. A DOM
+    // pointer event is also a mouse event: no conversion is needed.
+    const hoverPointerEvents = {
+      onPointerEnter: (event: PointerEvent): void => {
+        if (event.nativeEvent.pointerType !== 'touch') {
           this._isHovered = true;
           this._cancelHoverOutDelayTimeout();
           const { onHoverIn } = this._config;
           if (onHoverIn != null) {
+            const mouseEvent = event as unknown as MouseEvent;
             const delayHoverIn = normalizeDelay(this._config.delayHoverIn);
             if (delayHoverIn > 0) {
-              event.persist();
               this._hoverInDelayTimeout = setTimeout(() => {
-                onHoverIn(event);
+                onHoverIn(mouseEvent);
               }, delayHoverIn);
             } else {
-              onHoverIn(event);
+              onHoverIn(mouseEvent);
             }
           }
         }
       },
 
-      onMouseLeave: (event: MouseEvent): void => {
+      onPointerLeave: (event: PointerEvent): void => {
         if (this._isHovered) {
           this._isHovered = false;
           this._cancelHoverInDelayTimeout();
           const { onHoverOut } = this._config;
           if (onHoverOut != null) {
+            const mouseEvent = event as unknown as MouseEvent;
             const delayHoverOut = normalizeDelay(this._config.delayHoverOut);
             if (delayHoverOut > 0) {
-              event.persist();
               this._hoverOutDelayTimeout = setTimeout(() => {
-                onHoverOut(event);
+                onHoverOut(mouseEvent);
               }, delayHoverOut);
             } else {
-              onHoverOut(event);
+              onHoverOut(mouseEvent);
             }
           }
         }
@@ -486,7 +486,7 @@ export default class Pressability {
     return {
       ...focusEventHandlers,
       ...responderEventHandlers,
-      ...mouseEventHandlers
+      ...hoverPointerEvents
     };
   }
 
@@ -598,7 +598,6 @@ export default class Pressability {
         normalizeDelay(this._config.delayPressOut)
       );
       if (delayPressOut > 0) {
-        event.persist();
         this._pressOutDelayTimeout = setTimeout(() => {
           onPressOut(event);
         }, delayPressOut);
@@ -614,39 +613,22 @@ export default class Pressability {
       return;
     }
 
-    // On the web, measure now, in page coordinates as touches are. A hidden
-    // element measures all zero, as on native.
+    // On the web, measure now, in page coordinates as touches are. As on
+    // native, a hidden element measures all zero and is not a region.
     const { height, left, top, width } =
       this._responderID.getBoundingClientRect();
-    const isEmpty = !left && !top && !width && !height;
-    this._measureCallback(
-      left,
-      top,
-      width,
-      height,
-      isEmpty ? 0 : left + window.scrollX,
-      isEmpty ? 0 : top + window.scrollY
-    );
-  }
-
-  _measureCallback = (
-    left: number,
-    top: number,
-    width: number,
-    height: number,
-    pageX: number,
-    pageY: number
-  ): void => {
-    if (!left && !top && !width && !height && !pageX && !pageY) {
+    if (!left && !top && !width && !height) {
       return;
     }
+    const pageX = left + window.scrollX;
+    const pageY = top + window.scrollY;
     this._responderRegion = {
       bottom: pageY + height,
       left: pageX,
       right: pageX + width,
       top: pageY
     };
-  };
+  }
 
   _isTouchWithinResponderRegion(
     touch: GestureResponderEvent['nativeEvent'],

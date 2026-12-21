@@ -30,7 +30,7 @@ import * as ReactNativeResponder from './ReactNativeResponder';
 import type { TopLevelType } from './ResponderTouchHistoryStore';
 import {
   type ResponderNode,
-  getSelectionTarget,
+  getSelectionPath,
   hasValidSelection,
   responderConfigs
 } from './utils';
@@ -69,17 +69,24 @@ declare global {
   }
 }
 
+type Pointer = TouchPoint & {
+  // The event path of the pointer down. As in React Native, the target of a
+  // touch is where it started.
+  path: Array<EventTarget>;
+};
+
 // Active pointers, by pointerId
-const pointers = new Map<number, TouchPoint>();
+const pointers = new Map<number, Pointer>();
 
 function process(
   topLevelType: TopLevelType,
   domEvent: Event,
-  point: TouchPoint
+  point: TouchPoint,
+  path: Array<EventTarget>
 ): boolean {
   return ReactNativeResponder.processResponderEvent(
     topLevelType,
-    point.target,
+    path,
     createNativeEvent(domEvent, point, pointers.values())
   );
 }
@@ -115,7 +122,7 @@ function onPointerDown(domEvent: PointerEvent) {
     return;
   }
 
-  // The up of this pointer was missed: React Native counts each touch end
+  // The up of this pointer was missed: end its first press
   endPointer(domEvent, pointerId, true);
 
   // Identifiers index the touch history: use the smallest free one
@@ -128,10 +135,11 @@ function onPointerDown(domEvent: PointerEvent) {
   }
 
   // Inside a shadow root, the target of a document listener is the host
-  const [target = domEvent.target] = domEvent.composedPath();
-  const pointer = { ...getTouchPoint(domEvent, identifier), target };
+  const path = domEvent.composedPath();
+  const [target = domEvent.target] = path;
+  const pointer = { ...getTouchPoint(domEvent, identifier), path, target };
   pointers.set(pointerId, pointer);
-  process('topTouchStart', domEvent, pointer);
+  process('topTouchStart', domEvent, pointer, path);
 }
 
 function onPointerMove(domEvent: PointerEvent) {
@@ -143,11 +151,10 @@ function onPointerMove(domEvent: PointerEvent) {
     return;
   }
 
-  // As in React Native, the target of a touch is where it started
-  const { identifier, target } = previous;
-  const pointer = { ...getTouchPoint(domEvent, identifier), target };
+  const { identifier, path, target } = previous;
+  const pointer = { ...getTouchPoint(domEvent, identifier), path, target };
   pointers.set(pointerId, pointer);
-  process('topTouchMove', domEvent, pointer);
+  process('topTouchMove', domEvent, pointer, path);
 }
 
 function endPointer(domEvent: Event, pointerId: number, isCancel: boolean) {
@@ -159,11 +166,11 @@ function endPointer(domEvent: Event, pointerId: number, isCancel: boolean) {
   pointers.delete(pointerId);
 
   // A cancelled pointer keeps its last position
-  const { identifier, target } = pointer;
+  const { identifier, path, target } = pointer;
   const point = isCancel
     ? { ...pointer, timestamp: domEvent.timeStamp }
     : { ...getTouchPoint(domEvent, identifier), target };
-  process(isCancel ? 'topTouchCancel' : 'topTouchEnd', domEvent, point);
+  process(isCancel ? 'topTouchCancel' : 'topTouchEnd', domEvent, point, path);
 }
 
 function cancelPointers(domEvent: Event) {
@@ -202,11 +209,14 @@ function onBlur(domEvent: FocusEvent) {
 }
 
 function onScroll(domEvent: Event) {
-  const [target = domEvent.target] = domEvent.composedPath();
-  const isNegotiated = process('topScroll', domEvent, {
-    ...getTouchPoint(domEvent, 0),
-    target
-  });
+  const path = domEvent.composedPath();
+  const [target = domEvent.target] = path;
+  const isNegotiated = process(
+    'topScroll',
+    domEvent,
+    { ...getTouchPoint(domEvent, 0), target },
+    path
+  );
   const responderNode = ReactNativeResponder.getResponderNode();
 
   if (
@@ -226,10 +236,14 @@ function onSelect(domEvent: Event) {
   }
 
   const isSelectionChange = domEvent.type === 'selectionchange';
-  const isNegotiated = process('topSelectionChange', domEvent, {
-    ...getTouchPoint(domEvent, 0),
-    target: isSelectionChange ? getSelectionTarget() : domEvent.target
-  });
+  const path = isSelectionChange ? getSelectionPath() : domEvent.composedPath();
+  const [target = null] = path;
+  const isNegotiated = process(
+    'topSelectionChange',
+    domEvent,
+    { ...getTouchPoint(domEvent, 0), target },
+    path
+  );
 
   if (
     ReactNativeResponder.getResponderNode() != null &&

@@ -43,15 +43,15 @@ export type TopLevelType =
   | 'topScroll'
   | 'topSelectionChange';
 
-function isStartish(topLevelType: TopLevelType): boolean {
+export function isStartish(topLevelType: TopLevelType): boolean {
   return topLevelType === 'topTouchStart';
 }
 
-function isMoveish(topLevelType: TopLevelType): boolean {
+export function isMoveish(topLevelType: TopLevelType): boolean {
   return topLevelType === 'topTouchMove';
 }
 
-function isEndish(topLevelType: TopLevelType): boolean {
+export function isEndish(topLevelType: TopLevelType): boolean {
   return topLevelType === 'topTouchEnd' || topLevelType === 'topTouchCancel';
 }
 
@@ -62,7 +62,6 @@ export type TouchHistory = {
   mostRecentTimeStamp: number;
 };
 
-const MAX_TOUCH_BANK = 20;
 const touchBank: Array<TouchRecord> = [];
 const touchHistory: TouchHistory = {
   touchBank,
@@ -74,68 +73,29 @@ const touchHistory: TouchHistory = {
   mostRecentTimeStamp: 0
 };
 
-function createTouchRecord(touch: Touch, timestamp: number): TouchRecord {
-  return {
-    touchActive: true,
-    startPageX: touch.pageX,
-    startPageY: touch.pageY,
-    startTimeStamp: timestamp,
-    currentPageX: touch.pageX,
-    currentPageY: touch.pageY,
-    currentTimeStamp: timestamp,
-    previousPageX: touch.pageX,
-    previousPageY: touch.pageY,
-    previousTimeStamp: timestamp
-  };
-}
-
-function resetTouchRecord(
-  touchRecord: TouchRecord,
-  touch: Touch,
-  timestamp: number
-): void {
-  touchRecord.touchActive = true;
-  touchRecord.startPageX = touch.pageX;
-  touchRecord.startPageY = touch.pageY;
-  touchRecord.startTimeStamp = timestamp;
-  touchRecord.currentPageX = touch.pageX;
-  touchRecord.currentPageY = touch.pageY;
-  touchRecord.currentTimeStamp = timestamp;
-  touchRecord.previousPageX = touch.pageX;
-  touchRecord.previousPageY = touch.pageY;
-  touchRecord.previousTimeStamp = timestamp;
-}
-
-function getTouchIdentifier({ identifier }: Touch): number {
-  if (process.env.NODE_ENV !== 'production') {
-    if (identifier > MAX_TOUCH_BANK) {
-      console.error(
-        'Touch identifier %s is greater than maximum supported %s which causes ' +
-          'performance issues backfilling array locations for all of the indices.',
-        identifier,
-        MAX_TOUCH_BANK
-      );
-    }
-  }
-  return identifier;
-}
+// On the web, the adapter gives each pointer the smallest free identifier, and
+// records moves and ends only for pointers that started.
 
 function recordTouchStart(touch: Touch): void {
-  const identifier = getTouchIdentifier(touch);
-  const timestamp = touch.timestamp;
-  const touchRecord = touchBank[identifier];
-  if (touchRecord) {
-    resetTouchRecord(touchRecord, touch, timestamp);
-  } else {
-    touchBank[identifier] = createTouchRecord(touch, timestamp);
-  }
+  const { identifier, pageX, pageY, timestamp } = touch;
+  touchBank[identifier] = {
+    touchActive: true,
+    startPageX: pageX,
+    startPageY: pageY,
+    startTimeStamp: timestamp,
+    currentPageX: pageX,
+    currentPageY: pageY,
+    currentTimeStamp: timestamp,
+    previousPageX: pageX,
+    previousPageY: pageY,
+    previousTimeStamp: timestamp
+  };
   touchHistory.mostRecentTimeStamp = timestamp;
 }
 
 function recordTouchMove(touch: Touch): void {
-  const identifier = getTouchIdentifier(touch);
-  const touchRecord = touchBank[identifier];
-  if (touchRecord) {
+  const touchRecord = touchBank[touch.identifier];
+  if (touchRecord != null) {
     touchRecord.touchActive = true;
     touchRecord.previousPageX = touchRecord.currentPageX;
     touchRecord.previousPageY = touchRecord.currentPageY;
@@ -145,23 +105,12 @@ function recordTouchMove(touch: Touch): void {
     const timestamp = touch.timestamp;
     touchRecord.currentTimeStamp = timestamp;
     touchHistory.mostRecentTimeStamp = timestamp;
-  } else {
-    if (process.env.NODE_ENV !== 'production') {
-      console.warn(
-        'Cannot record touch move without a touch start.\n' +
-          'Touch Move: %s\n' +
-          'Touch Bank: %s',
-        printTouch(touch),
-        printTouchBank()
-      );
-    }
   }
 }
 
 function recordTouchEnd(touch: Touch): void {
-  const identifier = getTouchIdentifier(touch);
-  const touchRecord = touchBank[identifier];
-  if (touchRecord) {
+  const touchRecord = touchBank[touch.identifier];
+  if (touchRecord != null) {
     touchRecord.touchActive = false;
     touchRecord.previousPageX = touchRecord.currentPageX;
     touchRecord.previousPageY = touchRecord.currentPageY;
@@ -171,34 +120,7 @@ function recordTouchEnd(touch: Touch): void {
     const timestamp = touch.timestamp;
     touchRecord.currentTimeStamp = timestamp;
     touchHistory.mostRecentTimeStamp = timestamp;
-  } else {
-    if (process.env.NODE_ENV !== 'production') {
-      console.warn(
-        'Cannot record touch end without a touch start.\n' +
-          'Touch End: %s\n' +
-          'Touch Bank: %s',
-        printTouch(touch),
-        printTouchBank()
-      );
-    }
   }
-}
-
-function printTouch(touch: Touch): string {
-  return JSON.stringify({
-    identifier: touch.identifier,
-    pageX: touch.pageX,
-    pageY: touch.pageY,
-    timestamp: touch.timestamp
-  });
-}
-
-function printTouchBank(): string {
-  let printed = JSON.stringify(touchBank.slice(0, MAX_TOUCH_BANK));
-  if (touchBank.length > MAX_TOUCH_BANK) {
-    printed += ' (original size: ' + touchBank.length + ')';
-  }
-  return printed;
 }
 
 const ResponderTouchHistoryStore = {
@@ -221,12 +143,6 @@ const ResponderTouchHistoryStore = {
           if (touchTrackToCheck != null && touchTrackToCheck.touchActive) {
             touchHistory.indexOfSingleActiveTouch = i;
             break;
-          }
-        }
-        if (process.env.NODE_ENV !== 'production') {
-          const activeRecord = touchBank[touchHistory.indexOfSingleActiveTouch];
-          if (activeRecord == null || !activeRecord.touchActive) {
-            console.error('Cannot find single active touch.');
           }
         }
       }

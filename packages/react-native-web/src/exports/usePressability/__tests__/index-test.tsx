@@ -9,7 +9,7 @@ import { act, render } from '@testing-library/react';
 import { domEvent } from 'dom-event-testing-library';
 import { type ReactNode, type Ref, createRef } from 'react';
 import type { GestureResponderEvent, PressabilityConfig } from 'react-native';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import usePressability from '..';
 import type { HostNode } from '../../../types';
@@ -804,11 +804,6 @@ describe('usePressability', () => {
   });
 
   describe('hover', () => {
-    // Touches of earlier tests would keep hover off for 1s
-    beforeEach(() => {
-      vi.setSystemTime(Date.now() + 60_000);
-    });
-
     test('mouse enter and leave', () => {
       const onHoverIn = vi.fn();
       const onHoverOut = vi.fn();
@@ -868,41 +863,15 @@ describe('usePressability', () => {
       expect(onHoverOut).toHaveBeenCalledTimes(1);
     });
 
-    test('ignores mouse events emulated after a touch', () => {
+    test('a touch does not hover', () => {
       const onHoverIn = vi.fn();
-      const { target } = renderTarget({ onHoverIn });
-      // The tap is followed by emulated mouseover and mousemove events
-      domEvent.pointerdown(target, { pointerType: 'touch' });
-      domEvent.pointerup(target, { pointerType: 'touch' });
-      domEvent.pointerover(target);
+      const onHoverOut = vi.fn();
+      const { target } = renderTarget({ onHoverIn, onHoverOut });
+      domEvent.pointerover(target, { pointerType: 'touch' });
+      domEvent.pointerout(target, { pointerType: 'touch' });
       expect(onHoverIn).not.toHaveBeenCalled();
-      advance(1000);
-      domEvent.pointerover(target);
-      expect(onHoverIn).toHaveBeenCalledTimes(1);
-    });
-
-    test('a mouse move before the first pressability turns hover on', async () => {
-      vi.resetModules();
-      const { default: freshUsePressability } = await import('..');
-      act(() => {
-        document.dispatchEvent(new MouseEvent('mousemove'));
-      });
-
-      const onHoverIn = vi.fn();
-      const ref = createRef<HostNode>();
-      function Fresh() {
-        const handlers = freshUsePressability({
-          onHoverIn
-        }) as ViewProps | null;
-        return <View {...handlers} ref={ref} />;
-      }
-      render(<Fresh />);
-      // A mouseover with no mouse move after the pressability is created
-      act(() => {
-        ref.current?.dispatchEvent(
-          new MouseEvent('mouseover', { bubbles: true })
-        );
-      });
+      expect(onHoverOut).not.toHaveBeenCalled();
+      domEvent.pointerover(target, { pointerType: 'pen' });
       expect(onHoverIn).toHaveBeenCalledTimes(1);
     });
 
