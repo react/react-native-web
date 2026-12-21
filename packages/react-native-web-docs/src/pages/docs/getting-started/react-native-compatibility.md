@@ -81,5 +81,6 @@ Visit the [React Native Directory](https://reactnative.directory/?web=true) to f
 | useAnimatedValueXY    | ✓      |                                                                                                                 |
 | useAppState           | ✓      |                                                                                                                 |
 | useColorScheme        | ✓      |                                                                                                                 |
+| usePressability       | ✓      |                                                                                                                 |
 | useVerticalBarEdgeIOS | (✓)    | Mock. Always returns `null`.                                                                                    |
 | useWindowDimensions   | ✓      |                                                                                                                 |

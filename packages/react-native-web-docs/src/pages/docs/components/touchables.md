@@ -41,11 +41,11 @@ The [accessibility props]({{ '/docs/accessibility' | url }}).
 A single element.
 {% endcall %}
 
-{% call macro.prop('delayLongPress?', 'number = 450') %}
+{% call macro.prop('delayLongPress?', 'number = 500') %}
 How long to delay calling `onLongPress` after `onPressIn` is called.
 {% endcall %}
 
-{% call macro.prop('delayPressIn?', 'number = 50') %}
+{% call macro.prop('delayPressIn?', 'number = 0') %}
 How long to delay calling `onPressIn` after an interaction begins.
 {% endcall %}
 
@@ -58,39 +58,51 @@ If `true`, disables the element and removes it from the tab order.
 {% endcall %}
 
 {% call macro.prop('focusable?', 'boolean = true') %}
-Set whether the element can receive keyboard focus.
+Set whether the element can receive keyboard focus. As in React Native, an element with no `onPress` is not focusable.
+{% endcall %}
+
+{% call macro.prop('hitSlop?', 'Rect | number') %}
+Extra distance outside the element where the pointer can be released and still call `onPress`. On the web, a press can only start on the element itself.
+{% endcall %}
+
+{% call macro.prop('id?', 'string') %}
+Used as the `id` of the element. Takes precedence over `nativeID`.
 {% endcall %}
 
 {% call macro.prop('nativeID?', 'string') %}
 Used as the `id` of the element.
 {% endcall %}
 
-{% call macro.prop('onBlur?', '(event: FocusEvent) => void') %}
-Called when the element loses focus.
+{% call macro.prop('onBlur?', '(event: BlurEvent) => void') %}
+Called when the element loses focus. Not called when a child loses focus.
 {% endcall %}
 
 {% call macro.prop('onFocus?', '(event: FocusEvent) => void') %}
-Called when the element receives focus.
+Called when the element receives focus. Not called when a child receives focus.
 {% endcall %}
 
 {% call macro.prop('onLayout?', '(event: LayoutChangeEvent) => void') %}
 Called when the element is mounted and when its layout changes.
 {% endcall %}
 
-{% call macro.prop('onLongPress?', '(event: GestureResponderEvent | KeyboardEvent) => void') %}
+{% call macro.prop('onLongPress?', '(event: GestureResponderEvent) => void') %}
 Called when a press lasts longer than `delayLongPress`.
 {% endcall %}
 
-{% call macro.prop('onPress?', '(event: MouseEvent | KeyboardEvent) => void') %}
-Called when the element is pressed.
+{% call macro.prop('onPress?', '(event: GestureResponderEvent) => void') %}
+Called when the pointer is released inside the press area, and on Enter. Space also presses elements with a button-like role.
 {% endcall %}
 
-{% call macro.prop('onPressIn?', '(event: GestureResponderEvent | KeyboardEvent) => void') %}
+{% call macro.prop('onPressIn?', '(event: GestureResponderEvent) => void') %}
 Called when a press starts, after `delayPressIn` ms.
 {% endcall %}
 
-{% call macro.prop('onPressOut?', '(event: GestureResponderEvent | KeyboardEvent) => void') %}
+{% call macro.prop('onPressOut?', '(event: GestureResponderEvent) => void') %}
 Called when a press ends, after `delayPressOut` ms.
+{% endcall %}
+
+{% call macro.prop('pressRetentionOffset?', 'Rect | number = { bottom: 30, left: 20, right: 20, top: 20 }') %}
+Extra distance outside `hitSlop` where the press stays active. When the pointer moves out of this area, `onPressOut` is called, and `onPressIn` is called again if it comes back.
 {% endcall %}
 
 {% call macro.prop('rejectResponderTermination?', 'boolean') %}

@@ -67,5 +67,6 @@ export { default as useAnimatedValueXY } from './exports/useAnimatedValueXY';
 export { default as useAppState } from './exports/useAppState';
 export { default as useColorScheme } from './exports/useColorScheme';
 export { default as useLocaleContext } from './exports/useLocaleContext';
+export { default as usePressability } from './exports/usePressability';
 export { default as useVerticalBarEdgeIOS } from './exports/useVerticalBarEdgeIOS';
 export { default as useWindowDimensions } from './exports/useWindowDimensions';

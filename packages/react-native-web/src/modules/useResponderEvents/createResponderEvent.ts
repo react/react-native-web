@@ -7,63 +7,146 @@
 
 import getBoundingClientRect from '../../modules/getBoundingClientRect';
 import type { Nullable } from '../../types';
-import {
-  type NativeTouchEvent,
-  type Touch,
-  isMouseEvent,
-  isTouchEvent
-} from './ResponderEventTypes';
-import type {
-  ResponderTouchHistoryStore,
-  TouchHistory
-} from './ResponderTouchHistoryStore';
 import type { ResponderNode } from './utils';
 
-export type ResponderEvent = {
-  bubbles: boolean;
-  cancelable: boolean;
-  currentTarget: Nullable<ResponderNode>;
-  defaultPrevented: Nullable<boolean>;
-  dispatchConfig: {
-    registrationName?: string;
-    phasedRegistrationNames?: {
-      bubbled: string;
-      captured: string;
-    };
-  };
-  eventPhase: Nullable<number>;
-  isDefaultPrevented: () => boolean;
-  isPropagationStopped: () => boolean;
-  isTrusted: Nullable<boolean>;
-  preventDefault: () => void;
-  stopPropagation: () => void;
-  nativeEvent: NativeTouchEvent;
-  persist: () => void;
-  target: Nullable<EventTarget>;
-  timeStamp: number;
-  touchHistory: TouchHistory;
+export type Touch = {
+  force: number;
+  identifier: number;
+  locationX: number | undefined;
+  locationY: number | undefined;
+  pageX: number;
+  pageY: number;
+  target: EventTarget | null;
+  timestamp: number;
 };
 
-const emptyFunction = () => {};
-const emptyObject: ResponderEvent['dispatchConfig'] = {};
-const emptyArray: Array<Touch> = [];
+export type NativeTouchEvent = {
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  changedTouches: Array<Touch>;
+  force: number;
+  identifier: number;
+  locationX: number | undefined;
+  locationY: number | undefined;
+  pageX: number;
+  pageY: number;
+  target: EventTarget | null;
+  timestamp: number;
+  touches: Array<Touch>;
+  type?: string;
+};
+
+export type TouchRecord = {
+  currentPageX: number;
+  currentPageY: number;
+  currentTimeStamp: number;
+  previousPageX: number;
+  previousPageY: number;
+  previousTimeStamp: number;
+  startPageX: number;
+  startPageY: number;
+  startTimeStamp: number;
+  touchActive: boolean;
+};
+
+export type TouchHistory = Readonly<{
+  indexOfSingleActiveTouch: number;
+  mostRecentTimeStamp: number;
+  numberActiveTouches: number;
+  // Indexed by touch identifier
+  touchBank: Array<TouchRecord>;
+}>;
+
+type DispatchConfig = {
+  registrationName?: string;
+  phasedRegistrationNames?: {
+    bubbled: string;
+    captured: string;
+  };
+};
 
 /**
- * Safari produces very large identifiers that would cause the `touchBank` array
- * length to be so large as to crash the browser, if not normalized like this.
- * Firefox for iOS produces negative identifiers, which the `touchBank` array
- * cannot iterate over, so they are mapped to the 1-20 range.
- * In the future the `touchBank` should use an object/map instead.
+ * As in React Native, a responder event is a DOM event that is never
+ * dispatched: its type is the callback name (e.g. 'responderGrant'), and its
+ * phase, time stamp and default state are its own.
  */
-function normalizeIdentifier(identifier: number): number {
-  if (identifier > 20) {
-    return identifier % 20;
+export class ResponderEvent extends Event {
+  declare currentTarget: ResponderNode | null;
+  readonly dispatchConfig: DispatchConfig;
+  readonly nativeEvent: NativeTouchEvent;
+  readonly touchHistory: TouchHistory;
+  private readonly domEvent: Event;
+
+  constructor(
+    domEvent: Event,
+    nativeEvent: NativeTouchEvent,
+    touchHistory: TouchHistory,
+    currentTarget: Nullable<ResponderNode>,
+    dispatchConfig: DispatchConfig
+  ) {
+    const name =
+      dispatchConfig.registrationName ??
+      dispatchConfig.phasedRegistrationNames?.bubbled;
+
+    // Callbacks are called directly on the responder: they do not bubble
+    super(
+      name != null
+        ? name.charAt(2).toLowerCase() + name.slice(3)
+        : domEvent.type,
+      { bubbles: dispatchConfig.registrationName == null, cancelable: true }
+    );
+
+    // The DOM defines these as read-only: set them on the event itself
+    Object.defineProperties(this, {
+      currentTarget: { value: currentTarget ?? null, writable: true },
+      target: { value: domEvent.target }
+    });
+
+    this.dispatchConfig = dispatchConfig;
+    this.domEvent = domEvent;
+    this.nativeEvent = nativeEvent;
+    this.touchHistory = touchHistory;
   }
-  if (identifier < 0) {
-    return (identifier % 20) + 20;
+
+  isDefaultPrevented(): boolean {
+    return this.defaultPrevented;
   }
-  return identifier;
+
+  isPropagationStopped(): boolean {
+    return this.cancelBubble;
+  }
+
+  persist(): void {}
+
+  preventDefault(): void {
+    super.preventDefault();
+    // On the web, only the DOM event can prevent a browser default
+    if (typeof this.domEvent.preventDefault === 'function') {
+      this.domEvent.preventDefault();
+    }
+  }
 }
+
+// The state of a pointer, read from its last event
+export type TouchPoint = {
+  clientX: number;
+  clientY: number;
+  force: number;
+  identifier: number;
+  pageX: number;
+  pageY: number;
+  target: EventTarget | null;
+  timestamp: number;
+};
+
+const emptyTouchHistory: TouchHistory = {
+  indexOfSingleActiveTouch: -1,
+  mostRecentTimeStamp: 0,
+  numberActiveTouches: 0,
+  touchBank: []
+};
 
 /**
  * The client rect includes CSS transforms (e.g. scale) but the offset size
@@ -74,161 +157,136 @@ const getScale = (rectSize: number, offsetSize: number = 0): number =>
     ? rectSize / offsetSize
     : 1;
 
+export function getTouchPoint(domEvent: Event, identifier: number): TouchPoint {
+  const {
+    clientX = 0,
+    clientY = 0,
+    pageX = 0,
+    pageY = 0,
+    pressure = 0
+  } = domEvent as Partial<PointerEvent>;
+
+  return {
+    clientX,
+    clientY,
+    force: pressure,
+    identifier,
+    pageX,
+    pageY,
+    target: domEvent.target,
+    timestamp: domEvent.timeStamp
+  };
+}
+
 /**
- * Converts a native DOM event to a ResponderEvent.
- * Mouse events are transformed into fake touch events.
+ * Returns a function that creates a ResponderEvent for each callback. The
+ * events of one DOM event share their native event. As in React Native, `locationX` and `locationY` are relative to the target
+ * of the touch.
+ */
+export function createResponderEventFactory(
+  domEvent: Event,
+  changed: TouchPoint,
+  active: Iterable<TouchPoint>,
+  touchHistory: TouchHistory
+): (
+  currentTarget: Nullable<ResponderNode>,
+  dispatchConfig: DispatchConfig
+) => ResponderEvent {
+  // Measuring causes a layout, so it is done on demand, once per target
+  const rects = new Map<
+    EventTarget,
+    ReturnType<typeof getBoundingClientRect>
+  >();
+
+  function getLocation(
+    target: EventTarget | null,
+    clientX: number,
+    clientY: number,
+    isY: boolean
+  ): number | undefined {
+    const node = target as Nullable<HTMLElement>;
+    if (node == null) {
+      return;
+    }
+    if (!rects.has(node)) {
+      rects.set(node, getBoundingClientRect(node));
+    }
+    const rect = rects.get(node);
+    if (rect != null) {
+      return isY
+        ? (clientY - rect.top) / getScale(rect.height, node.offsetHeight)
+        : (clientX - rect.left) / getScale(rect.width, node.offsetWidth);
+    }
+  }
+
+  function toTouch(point: TouchPoint): Touch {
+    // A pointer changes with its next event: keep the values of this one
+    const { clientX, clientY, target } = point;
+    return {
+      force: point.force,
+      identifier: point.identifier,
+      get locationX() {
+        return getLocation(target, clientX, clientY, false);
+      },
+      get locationY() {
+        return getLocation(target, clientX, clientY, true);
+      },
+      pageX: point.pageX,
+      pageY: point.pageY,
+      target,
+      timestamp: point.timestamp
+    };
+  }
+
+  const changedTouch = toTouch(changed);
+  const { altKey, ctrlKey, metaKey, shiftKey } =
+    domEvent as Partial<MouseEvent>;
+
+  const nativeEvent: NativeTouchEvent = {
+    altKey: altKey === true,
+    ctrlKey: ctrlKey === true,
+    metaKey: metaKey === true,
+    shiftKey: shiftKey === true,
+    changedTouches: [changedTouch],
+    force: changedTouch.force,
+    identifier: changedTouch.identifier,
+    get locationX() {
+      return changedTouch.locationX;
+    },
+    get locationY() {
+      return changedTouch.locationY;
+    },
+    pageX: changedTouch.pageX,
+    pageY: changedTouch.pageY,
+    target: changedTouch.target,
+    timestamp: changedTouch.timestamp,
+    touches: Array.from(active, toTouch),
+    type: domEvent.type
+  };
+
+  return (currentTarget, dispatchConfig) =>
+    new ResponderEvent(
+      domEvent,
+      nativeEvent,
+      touchHistory,
+      currentTarget,
+      dispatchConfig
+    );
+}
+
+/**
+ * Converts a DOM event that is not tracked by the responder system (e.g. a
+ * key press) to a ResponderEvent with one touch.
  */
 export default function createResponderEvent(
   domEvent: Event,
-  responderTouchHistoryStore: ResponderTouchHistoryStore
+  touchHistory: TouchHistory = emptyTouchHistory
 ): ResponderEvent {
-  let rect: Nullable<{
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-  }>;
-
-  let propagationWasStopped = false;
-  let changedTouches: Array<Touch>;
-  let touches: Array<Touch>;
-
-  const domTouchEvent = isTouchEvent(domEvent) ? domEvent : undefined;
-  const domMouseEvent = isMouseEvent(domEvent) ? domEvent : undefined;
-  const domEventChangedTouches = domTouchEvent?.changedTouches;
-  const domFirstChangedTouch = domEventChangedTouches?.[0];
-  const domEventType = domEvent.type;
-
-  const metaKey = (domTouchEvent ?? domMouseEvent)?.metaKey === true;
-  const shiftKey = (domTouchEvent ?? domMouseEvent)?.shiftKey === true;
-
-  const force = domFirstChangedTouch?.force || 0;
-  const identifier = normalizeIdentifier(domFirstChangedTouch?.identifier || 0);
-  const clientX = domFirstChangedTouch?.clientX || domMouseEvent?.clientX || 0;
-  const clientY = domFirstChangedTouch?.clientY || domMouseEvent?.clientY || 0;
-  const pageX = domFirstChangedTouch?.pageX || domMouseEvent?.pageX || 0;
-  const pageY = domFirstChangedTouch?.pageY || domMouseEvent?.pageY || 0;
-
-  const preventDefault =
-    typeof domEvent.preventDefault === 'function'
-      ? domEvent.preventDefault.bind(domEvent)
-      : emptyFunction;
-  const timestamp = domEvent.timeStamp;
-
-  function normalizeTouches(touches: TouchList): Array<Touch> {
-    return Array.from(touches).map((touch) => {
-      return {
-        force: touch.force,
-        identifier: normalizeIdentifier(touch.identifier),
-        get locationX() {
-          return locationX(touch.clientX);
-        },
-        get locationY() {
-          return locationY(touch.clientY);
-        },
-        pageX: touch.pageX,
-        pageY: touch.pageY,
-        target: touch.target,
-        timestamp
-      };
-    });
-  }
-
-  if (domEventChangedTouches != null) {
-    changedTouches = normalizeTouches(domEventChangedTouches);
-    touches =
-      domTouchEvent?.touches != null
-        ? normalizeTouches(domTouchEvent.touches)
-        : emptyArray;
-  } else {
-    const emulatedTouches: Array<Touch> = [
-      {
-        force,
-        identifier,
-        get locationX() {
-          return locationX(clientX);
-        },
-        get locationY() {
-          return locationY(clientY);
-        },
-        pageX,
-        pageY,
-        target: domEvent.target,
-        timestamp
-      }
-    ];
-    changedTouches = emulatedTouches;
-    touches =
-      domEventType === 'mouseup' || domEventType === 'dragstart'
-        ? emptyArray
-        : emulatedTouches;
-  }
-
-  const responderEvent: ResponderEvent = {
-    bubbles: true,
-    cancelable: true,
-    // `currentTarget` is set before dispatch
-    currentTarget: null,
-    defaultPrevented: domEvent.defaultPrevented,
-    dispatchConfig: emptyObject,
-    eventPhase: domEvent.eventPhase,
-    isDefaultPrevented() {
-      return domEvent.defaultPrevented;
-    },
-    isPropagationStopped() {
-      return propagationWasStopped;
-    },
-    isTrusted: domEvent.isTrusted,
-    nativeEvent: {
-      altKey: false,
-      ctrlKey: false,
-      metaKey,
-      shiftKey,
-      changedTouches,
-      force,
-      identifier,
-      get locationX() {
-        return locationX(clientX);
-      },
-      get locationY() {
-        return locationY(clientY);
-      },
-      pageX,
-      pageY,
-      target: domEvent.target,
-      timestamp,
-      touches,
-      type: domEventType
-    },
-    persist: emptyFunction,
-    preventDefault,
-    stopPropagation() {
-      propagationWasStopped = true;
-    },
-    target: domEvent.target,
-    timeStamp: timestamp,
-    touchHistory: responderTouchHistoryStore.touchHistory
-  };
-
-  // Using getters and functions serves two purposes:
-  // 1) The value of `currentTarget` is not initially available.
-  // 2) Measuring the clientRect may cause layout jank and should only be done on-demand.
-  function locationX(x: number): number | undefined {
-    const currentTarget = responderEvent.currentTarget;
-    rect = rect || getBoundingClientRect(currentTarget);
-    if (rect && currentTarget != null) {
-      const offsetWidth = currentTarget.offsetWidth;
-      return (x - rect.left) / getScale(rect.width, offsetWidth);
-    }
-  }
-  function locationY(y: number): number | undefined {
-    const currentTarget = responderEvent.currentTarget;
-    rect = rect || getBoundingClientRect(currentTarget);
-    if (rect && currentTarget != null) {
-      const offsetHeight = currentTarget.offsetHeight;
-      return (y - rect.top) / getScale(rect.height, offsetHeight);
-    }
-  }
-
-  return responderEvent;
+  const point = getTouchPoint(domEvent, 0);
+  return createResponderEventFactory(
+    domEvent,
+    point,
+    [point],
+    touchHistory
+  )(null, {});
 }

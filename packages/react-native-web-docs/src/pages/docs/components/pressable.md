@@ -31,15 +31,27 @@ import { Pressable } from 'react-native';
 All the props supported by [View]({{ '/docs/view' | url }}).
 {% endcall %}
 
+{% call macro.prop('cancelable?', 'boolean = true') %}
+Whether a scroll or another responder can cancel the press.
+{% endcall %}
+
 {% call macro.prop('children?', 'ReactNode | ((state: InteractionState) => ReactNode)') %}
 The children of the view. Supports computing children as a function of interaction state.
 {% endcall %}
 
-{% call macro.prop('delayLongPress?', 'number = 450') %}
+{% call macro.prop('delayHoverIn?', 'number = 0') %}
+How long to delay calling `onHoverIn` after the pointer starts hovering over the element.
+{% endcall %}
+
+{% call macro.prop('delayHoverOut?', 'number = 0') %}
+How long to delay calling `onHoverOut` after the pointer stops hovering over the element.
+{% endcall %}
+
+{% call macro.prop('delayLongPress?', 'number = 500') %}
 How long to delay calling `onLongPress` after `onPressIn` is called.
 {% endcall %}
 
-{% call macro.prop('delayPressIn?', 'number = 50') %}
+{% call macro.prop('delayPressIn?', 'number = 0') %}
 How long to delay calling `onPressIn` after an interaction begins.
 {% endcall %}
 
@@ -51,6 +63,10 @@ How long to delay calling `onPressOut` after an interaction ends.
 Disables all pointer interactions with the element.
 {% endcall %}
 
+{% call macro.prop('hitSlop?', 'Rect | number') %}
+Extra distance outside the element where the pointer can be released and still call `onPress`. On the web, a press can only start on the element itself.
+{% endcall %}
+
 {% call macro.prop('onHoverIn?', '(event: MouseEvent) => void') %}
 Called when the pointer starts hovering over the element. Touch interactions have no effect.
 {% endcall %}
@@ -59,20 +75,24 @@ Called when the pointer starts hovering over the element. Touch interactions hav
 Called when the pointer stops hovering over the element. Touch interactions have no effect.
 {% endcall %}
 
-{% call macro.prop('onLongPress?', '(event: GestureResponderEvent | KeyboardEvent) => void') %}
+{% call macro.prop('onLongPress?', '(event: GestureResponderEvent) => void') %}
 Called when the pointer is held down for as long as the value of `delayLongPress`.
 {% endcall %}
 
-{% call macro.prop('onPress?', '(event: MouseEvent | KeyboardEvent) => void') %}
-Called when the pointer is released without first being cancelled (e.g. by a scroll that steals the responder lock). Equivalent to the `click` DOM event.
+{% call macro.prop('onPress?', '(event: GestureResponderEvent) => void') %}
+Called when the pointer is released inside the press area without first being cancelled (e.g. by a scroll that steals the responder lock). Also called on Enter, on Space for button-like roles, and on clicks from assistive technology.
 {% endcall %}
 
-{% call macro.prop('onPressIn?', '(event: GestureResponderEvent | KeyboardEvent) => void') %}
+{% call macro.prop('onPressIn?', '(event: GestureResponderEvent) => void') %}
 Called when the pointer starts interacting with the element after `delayPressIn` ms.
 {% endcall %}
 
-{% call macro.prop('onPressOut?', '(event: GestureResponderEvent | KeyboardEvent) => void') %}
-Called when the pointer stops interacting with the element after `delayPressOut` ms.
+{% call macro.prop('onPressOut?', '(event: GestureResponderEvent) => void') %}
+Called when the pointer stops interacting with the element after `delayPressOut` ms. A pointer press stays in for at least 130 ms.
+{% endcall %}
+
+{% call macro.prop('pressRetentionOffset?', 'Rect | number = { bottom: 30, left: 20, right: 20, top: 20 }') %}
+Extra distance outside `hitSlop` where the press stays active. When the pointer moves out of this area, `onPressOut` is called, and `onPressIn` is called again if it comes back.
 {% endcall %}
 
 {% call macro.prop('style?', 'StyleProp<ViewStyle> | ((state: InteractionState) => StyleProp<ViewStyle>)') %}
@@ -89,6 +109,10 @@ Used only for documentation or testing (e.g. snapshot testing).
 
 {% call macro.prop('testOnly_pressed?', 'boolean') %}
 Used only for documentation or testing (e.g. snapshot testing).
+{% endcall %}
+
+{% call macro.prop('unstable_pressDelay?', 'number') %}
+The React Native name of `delayPressIn`. `delayPressIn` takes precedence when both are set.
 {% endcall %}
 
 ### InteractionState

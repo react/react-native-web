@@ -12,15 +12,20 @@ import {
   type ReactNode,
   memo,
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState
 } from 'react';
+import type * as RN from 'react-native';
 
-import usePressEvents from '../../modules/usePressEvents';
-import type { PressEvent } from '../../modules/usePressEvents/PressResponder';
 import type { Nullable } from '../../types';
 import StyleSheet from '../StyleSheet';
-import type { Props as TouchableWithoutFeedbackProps } from '../TouchableWithoutFeedback';
+import {
+  type Props as TouchableWithoutFeedbackProps,
+  isFocusable
+} from '../TouchableWithoutFeedback';
+import usePressability, { type EventHandlers } from '../usePressability';
 import View, { type ViewProps } from '../View';
 
 type ViewStyle = ViewProps['style'];
@@ -44,10 +49,14 @@ function TouchableOpacity(props: Props): ReactNode {
     delayLongPress,
     disabled,
     focusable,
+    hitSlop,
+    onBlur,
+    onFocus,
     onLongPress,
     onPress,
     onPressIn,
     onPressOut,
+    pressRetentionOffset,
     rejectResponderTermination,
     style,
     type,
@@ -80,60 +89,81 @@ function TouchableOpacity(props: Props): ReactNode {
     [setOpacityTo]
   );
 
-  const pressConfig = useMemo(
+  const isDisabled =
+    disabled ?? rest['aria-disabled'] ?? rest.accessibilityState?.disabled;
+
+  // As in React Native, the opacity resets when `disabled` or the style
+  // opacity changes
+  const styleOpacity = StyleSheet.flatten(style)?.opacity;
+  const resetKeyRef = useRef({ disabled, styleOpacity });
+  useEffect(() => {
+    const resetKey = resetKeyRef.current;
+    if (
+      resetKey.disabled !== disabled ||
+      resetKey.styleOpacity !== styleOpacity
+    ) {
+      resetKeyRef.current = { disabled, styleOpacity };
+      setOpacityInactive(250);
+    }
+  }, [disabled, setOpacityInactive, styleOpacity]);
+
+  const config = useMemo(
     () => ({
       cancelable: !rejectResponderTermination,
-      disabled,
+      disabled: isDisabled,
       delayLongPress,
-      delayPressStart: delayPressIn,
-      delayPressEnd: delayPressOut,
+      delayPressIn,
+      delayPressOut,
+      hitSlop,
+      minPressDuration: 0,
+      onBlur,
+      onFocus,
       onLongPress,
       onPress,
-      onPressStart(event: PressEvent) {
-        const isGrant =
-          'dispatchConfig' in event
-            ? event.dispatchConfig.registrationName === 'onResponderGrant'
-            : event.type === 'keydown';
-        setOpacityActive(isGrant ? 0 : 150);
-        if (onPressIn != null) {
-          onPressIn(event);
-        }
+      onPressIn(event: RN.GestureResponderEvent) {
+        setOpacityActive(
+          event.dispatchConfig.registrationName === 'onResponderGrant' ? 0 : 150
+        );
+        onPressIn?.(event);
       },
-      onPressEnd(event: PressEvent) {
+      onPressOut(event: RN.GestureResponderEvent) {
         setOpacityInactive(250);
-        if (onPressOut != null) {
-          onPressOut(event);
-        }
-      }
+        onPressOut?.(event);
+      },
+      pressRectOffset: pressRetentionOffset
     }),
     [
       delayLongPress,
       delayPressIn,
       delayPressOut,
-      disabled,
+      hitSlop,
+      isDisabled,
+      onBlur,
+      onFocus,
       onLongPress,
       onPress,
       onPressIn,
       onPressOut,
+      pressRetentionOffset,
       rejectResponderTermination,
       setOpacityActive,
       setOpacityInactive
     ]
   );
 
-  const pressEventHandlers = usePressEvents(pressConfig);
+  const eventHandlers = usePressability(config) as EventHandlers;
 
   return (
     <View
       {...rest}
-      {...pressEventHandlers}
+      {...(eventHandlers as unknown as ViewProps)}
       aria-disabled={disabled ?? rest['aria-disabled']}
       disabled={disabled}
-      focusable={!disabled && focusable !== false}
-      pointerEvents={disabled ? 'box-none' : undefined}
+      focusable={isFocusable({ disabled, focusable, onPress })}
+      pointerEvents={isDisabled ? 'box-none' : undefined}
       style={[
         styles.root,
-        !disabled && styles.actionable,
+        !isDisabled && styles.actionable,
         style,
         opacityOverride != null && { opacity: opacityOverride },
         { transitionDuration: duration }
@@ -147,6 +177,8 @@ const styles = StyleSheet.create({
   root: {
     transitionProperty: 'opacity',
     transitionDuration: '0.15s',
+    // Easing.inOut(Easing.quad), as in React Native
+    transitionTimingFunction: 'cubic-bezier(0.455, 0.03, 0.515, 0.955)',
     userSelect: 'none'
   },
   actionable: {

@@ -17,13 +17,13 @@ import {
   memo,
   useMemo
 } from 'react';
+import type * as RN from 'react-native';
 
 import * as forwardedProps from '../../modules/forwardedProps';
 import pick from '../../modules/pick';
 import useMergeRefs from '../../modules/useMergeRefs';
-import usePressEvents from '../../modules/usePressEvents';
-import type { PressResponderConfig } from '../../modules/usePressEvents/PressResponder';
 import type { PlatformMethods } from '../../types';
+import usePressability, { type EventHandlers } from '../usePressability';
 import type { ViewProps } from '../View';
 import type { AccessibilityProps } from '../View/types';
 
@@ -35,14 +35,19 @@ export type Props = Readonly<
     delayPressOut?: number;
     disabled?: boolean;
     focusable?: boolean;
+    // Extra distance outside the element where the press can be released.
+    hitSlop?: RN.TouchableWithoutFeedbackProps['hitSlop'];
+    id?: ViewProps['id'];
     nativeID?: ViewProps['nativeID'];
-    onBlur?: ViewProps['onBlur'];
-    onFocus?: ViewProps['onFocus'];
+    onBlur?: RN.TouchableWithoutFeedbackProps['onBlur'];
+    onFocus?: RN.TouchableWithoutFeedbackProps['onFocus'];
     onLayout?: ViewProps['onLayout'];
-    onLongPress?: PressResponderConfig['onLongPress'];
-    onPress?: PressResponderConfig['onPress'];
-    onPressIn?: PressResponderConfig['onPressStart'];
-    onPressOut?: PressResponderConfig['onPressEnd'];
+    onLongPress?: RN.TouchableWithoutFeedbackProps['onLongPress'];
+    onPress?: RN.TouchableWithoutFeedbackProps['onPress'];
+    onPressIn?: RN.TouchableWithoutFeedbackProps['onPressIn'];
+    onPressOut?: RN.TouchableWithoutFeedbackProps['onPressOut'];
+    // Extra distance outside the hit slop where the press stays active.
+    pressRetentionOffset?: RN.TouchableWithoutFeedbackProps['pressRetentionOffset'];
     ref?: Ref<HTMLElement & PlatformMethods>;
     rejectResponderTermination?: boolean;
     testID?: ViewProps['testID'];
@@ -56,9 +61,8 @@ const forwardPropsList = new Set([
   'children',
   'disabled',
   'focusable',
+  'id',
   'nativeID',
-  'onBlur',
-  'onFocus',
   'onLayout',
   'testID',
   'title'
@@ -70,30 +74,42 @@ function TouchableWithoutFeedback(props: Props): ReactNode {
     delayPressOut,
     delayLongPress,
     disabled,
-    focusable,
+    hitSlop,
+    onBlur,
+    onFocus,
     onLongPress,
     onPress,
     onPressIn,
     onPressOut,
+    pressRetentionOffset,
     ref,
     rejectResponderTermination,
     type
   } = props;
 
-  const pressConfig = useMemo(
+  const config = useMemo(
     () => ({
       cancelable: !rejectResponderTermination,
       disabled,
       delayLongPress,
-      delayPressStart: delayPressIn,
-      delayPressEnd: delayPressOut,
+      delayPressIn,
+      delayPressOut,
+      hitSlop,
+      minPressDuration: 0,
+      onBlur,
+      onFocus,
       onLongPress,
       onPress,
-      onPressStart: onPressIn,
-      onPressEnd: onPressOut
+      onPressIn,
+      onPressOut,
+      pressRectOffset: pressRetentionOffset
     }),
     [
+      hitSlop,
+      pressRetentionOffset,
       disabled,
+      onBlur,
+      onFocus,
       delayPressIn,
       delayPressOut,
       delayLongPress,
@@ -105,7 +121,7 @@ function TouchableWithoutFeedback(props: Props): ReactNode {
     ]
   );
 
-  const pressEventHandlers = usePressEvents(pressConfig);
+  const eventHandlers = usePressability(config) as EventHandlers;
 
   const element = Children.only(props.children) as ReactElement<{
     'aria-disabled'?: AccessibilityProps['aria-disabled'];
@@ -129,14 +145,19 @@ function TouchableWithoutFeedback(props: Props): ReactNode {
     ] = type;
   }
 
-  supportedProps.focusable = !disabled && focusable !== false;
+  supportedProps.focusable = isFocusable(props);
   supportedProps.ref = useMergeRefs(ref, element.props.ref);
 
   return cloneElement(
     element,
-    { ...supportedProps, ...pressEventHandlers },
+    { ...supportedProps, ...eventHandlers },
     ...children
   );
+}
+
+// As in React Native, a touchable with no `onPress` is not focusable
+export function isFocusable({ disabled, focusable, onPress }: Props): boolean {
+  return focusable !== false && onPress !== undefined && !disabled;
 }
 
 const MemoedTouchableWithoutFeedback: FunctionComponent<Props> = memo(

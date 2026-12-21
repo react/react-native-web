@@ -39,7 +39,7 @@ The background color of the button.
 If `true`, disables the button and removes it from the tab order.
 {% endcall %}
 
-{% call macro.prop('onPress?', '(event: MouseEvent | KeyboardEvent) => void') %}
+{% call macro.prop('onPress?', '(event: GestureResponderEvent) => void') %}
 Called when the button is pressed.
 {% endcall %}
 

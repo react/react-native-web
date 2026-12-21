@@ -9,7 +9,6 @@
 
 import {
   type ComponentRef,
-  type FocusEvent,
   type FunctionComponent,
   type KeyboardEvent,
   type MouseEvent,
@@ -18,17 +17,12 @@ import {
   memo,
   useCallback,
   useMemo,
-  useRef,
   useState
 } from 'react';
 import type * as RN from 'react-native';
 
-import useHover, { type HoverEventsConfig } from '../../modules/useHover';
-import useMergeRefs from '../../modules/useMergeRefs';
-import usePressEvents from '../../modules/usePressEvents';
-import type { PressResponderConfig } from '../../modules/usePressEvents/PressResponder';
-import type { PlatformMethods } from '../../types';
 import StyleSheet from '../StyleSheet';
+import usePressability, { type EventHandlers } from '../usePressability';
 import View, { type ViewProps } from '../View';
 
 export type StateCallbackType = RN.PressableStateCallbackType &
@@ -39,32 +33,49 @@ export type StateCallbackType = RN.PressableStateCallbackType &
 
 type ViewStyleProp = ViewProps['style'];
 
-type Props = Omit<ViewProps, 'children' | 'style' | 'unstable_type'> & {
+type Props = Omit<
+  ViewProps,
+  'children' | 'onBlur' | 'onFocus' | 'style' | 'unstable_type'
+> & {
+  // Whether a scroll or another responder can cancel the press.
+  cancelable?: RN.PressableProps['cancelable'];
   children?: ReactNode | ((state: StateCallbackType) => ReactNode);
+  // Duration (in milliseconds) from hover start before `onHoverIn` is called.
+  delayHoverIn?: RN.PressableProps['delayHoverIn'];
+  // Duration (in milliseconds) from hover end before `onHoverOut` is called.
+  delayHoverOut?: RN.PressableProps['delayHoverOut'];
   // Duration (in milliseconds) from `onPressIn` before `onLongPress` is called.
   delayLongPress?: number;
-  // Duration (in milliseconds) from `onPressStart` is called after pointerdown
+  // Duration (in milliseconds) from pointerdown before `onPressIn` is called.
   delayPressIn?: number;
-  // Duration (in milliseconds) from `onPressEnd` is called after pointerup.
+  // Duration (in milliseconds) from pointerup before `onPressOut` is called.
   delayPressOut?: number;
   // Whether the press behavior is disabled.
   disabled?: boolean;
+  // Extra distance outside the element where a press can start.
+  hitSlop?: RN.PressableProps['hitSlop'];
+  // Called when the view loses focus
+  onBlur?: RN.PressableProps['onBlur'];
+  // Called when the view receives focus
+  onFocus?: RN.PressableProps['onFocus'];
   // Called when the view is hovered
-  onHoverIn?: HoverEventsConfig['onHoverStart'];
+  onHoverIn?: RN.PressableProps['onHoverIn'];
   // Called when the view is no longer hovered
-  onHoverOut?: HoverEventsConfig['onHoverEnd'];
+  onHoverOut?: RN.PressableProps['onHoverOut'];
   // Called when this view's layout changes
   onLayout?: ViewProps['onLayout'];
   // Called when a long-tap gesture is detected.
-  onLongPress?: PressResponderConfig['onLongPress'];
+  onLongPress?: RN.PressableProps['onLongPress'];
   // Called when a single tap gesture is detected.
-  onPress?: PressResponderConfig['onPress'];
+  onPress?: RN.PressableProps['onPress'];
   // Called when a touch is engaged, before `onPress`.
-  onPressIn?: PressResponderConfig['onPressStart'];
+  onPressIn?: RN.PressableProps['onPressIn'];
   // Called when a touch is moving, after `onPressIn`.
-  onPressMove?: PressResponderConfig['onPressMove'];
+  onPressMove?: RN.PressableProps['onPressMove'];
   // Called when a touch is released, before `onPress`.
-  onPressOut?: PressResponderConfig['onPressEnd'];
+  onPressOut?: RN.PressableProps['onPressOut'];
+  // Extra distance outside the hit slop where the press stays active.
+  pressRetentionOffset?: RN.PressableProps['pressRetentionOffset'];
   // Ref to the underlying host view.
   ref?: Ref<ComponentRef<typeof View>>;
   // Style, or a function that receives the interaction state and returns a style.
@@ -76,6 +87,8 @@ type Props = Omit<ViewProps, 'children' | 'style' | 'unstable_type'> & {
    */
   testOnly_hovered?: boolean;
   testOnly_pressed?: boolean;
+  // React Native name of `delayPressIn`.
+  unstable_pressDelay?: RN.PressableProps['unstable_pressDelay'];
 };
 
 /**
@@ -84,28 +97,35 @@ type Props = Omit<ViewProps, 'children' | 'style' | 'unstable_type'> & {
  */
 function Pressable(props: Props): ReactNode {
   const {
+    cancelable,
     children,
+    delayHoverIn,
+    delayHoverOut,
     delayLongPress,
     delayPressIn,
     delayPressOut,
     disabled,
+    hitSlop,
     onBlur,
     onContextMenu,
     onFocus,
     onHoverIn,
     onHoverOut,
     onKeyDown,
+    onKeyUp,
     onLongPress,
     onPress,
     onPressMove,
     onPressIn,
     onPressOut,
+    pressRetentionOffset,
     ref,
     style,
     tabIndex,
     testOnly_hovered,
     testOnly_pressed,
     type,
+    unstable_pressDelay,
     ...rest
   } = props;
 
@@ -116,101 +136,116 @@ function Pressable(props: Props): ReactNode {
   const hasStateCallback =
     typeof children === 'function' || typeof style === 'function';
 
-  const hostRef = useRef<HTMLElement & PlatformMethods>(null);
-  const setRef = useMergeRefs(ref, hostRef);
-
-  const pressConfig = useMemo(
+  const config = useMemo(
     () => ({
+      cancelable,
+      delayHoverIn,
+      delayHoverOut,
       delayLongPress,
-      delayPressStart: delayPressIn,
-      delayPressEnd: delayPressOut,
+      delayPressIn: delayPressIn ?? unstable_pressDelay,
+      delayPressOut,
       disabled,
+      hitSlop,
+      onBlur(event: RN.BlurEvent) {
+        if (hasStateCallback) {
+          setFocused(false);
+        }
+        onBlur?.(event);
+      },
+      onFocus(event: RN.FocusEvent) {
+        if (hasStateCallback) {
+          setFocused(true);
+        }
+        onFocus?.(event);
+      },
+      onHoverIn(event: RN.MouseEvent) {
+        if (hasStateCallback) {
+          setHovered(true);
+        }
+        onHoverIn?.(event);
+      },
+      onHoverOut(event: RN.MouseEvent) {
+        if (hasStateCallback) {
+          setHovered(false);
+        }
+        onHoverOut?.(event);
+      },
       onLongPress,
       onPress,
-      onPressChange: hasStateCallback ? setPressed : null,
-      onPressStart: onPressIn,
+      onPressIn(event: RN.GestureResponderEvent) {
+        if (hasStateCallback) {
+          setPressed(true);
+        }
+        onPressIn?.(event);
+      },
       onPressMove,
-      onPressEnd: onPressOut
+      onPressOut(event: RN.GestureResponderEvent) {
+        if (hasStateCallback) {
+          setPressed(false);
+        }
+        onPressOut?.(event);
+      },
+      pressRectOffset: pressRetentionOffset
     }),
     [
+      cancelable,
+      delayHoverIn,
+      delayHoverOut,
       delayLongPress,
       delayPressIn,
       delayPressOut,
       disabled,
+      hasStateCallback,
+      hitSlop,
+      onBlur,
+      onFocus,
+      onHoverIn,
+      onHoverOut,
       onLongPress,
       onPress,
       onPressIn,
       onPressMove,
       onPressOut,
+      pressRetentionOffset,
+      setFocused,
+      setHovered,
       setPressed,
-      hasStateCallback
+      unstable_pressDelay
     ]
   );
 
-  const pressEventHandlers = usePressEvents(pressConfig);
+  const eventHandlers = usePressability(config) as EventHandlers;
 
-  const { onContextMenu: onContextMenuPress, onKeyDown: onKeyDownPress } =
-    pressEventHandlers;
-
-  useHover(hostRef, {
-    disabled,
-    onHoverChange: hasStateCallback ? setHovered : null,
-    onHoverStart: onHoverIn,
-    onHoverEnd: onHoverOut
-  });
+  const {
+    onContextMenu: onContextMenuPress,
+    onKeyDown: onKeyDownPress,
+    onKeyUp: onKeyUpPress
+  } = eventHandlers;
 
   const interactionState = { hovered, focused, pressed };
 
-  const blurHandler = useCallback(
-    (e: FocusEvent<HTMLElement>) => {
-      if (e.nativeEvent.target === hostRef.current) {
-        if (hasStateCallback) {
-          setFocused(false);
-        }
-        if (onBlur != null) {
-          onBlur(e);
-        }
-      }
-    },
-    [hostRef, setFocused, hasStateCallback, onBlur]
-  );
-
-  const focusHandler = useCallback(
-    (e: FocusEvent<HTMLElement>) => {
-      if (e.nativeEvent.target === hostRef.current) {
-        if (hasStateCallback) {
-          setFocused(true);
-        }
-        if (onFocus != null) {
-          onFocus(e);
-        }
-      }
-    },
-    [hostRef, setFocused, hasStateCallback, onFocus]
-  );
-
   const contextMenuHandler = useCallback(
     (e: MouseEvent<HTMLElement>) => {
-      if (onContextMenuPress != null) {
-        onContextMenuPress(e);
-      }
-      if (onContextMenu != null) {
-        onContextMenu(e);
-      }
+      onContextMenuPress(e);
+      onContextMenu?.(e);
     },
     [onContextMenu, onContextMenuPress]
   );
 
   const keyDownHandler = useCallback(
     (e: KeyboardEvent<HTMLElement>) => {
-      if (onKeyDownPress != null) {
-        onKeyDownPress(e);
-      }
-      if (onKeyDown != null) {
-        onKeyDown(e);
-      }
+      onKeyDownPress(e);
+      onKeyDown?.(e);
     },
     [onKeyDown, onKeyDownPress]
+  );
+
+  const keyUpHandler = useCallback(
+    (e: KeyboardEvent<HTMLElement>) => {
+      onKeyUpPress(e);
+      onKeyUp?.(e);
+    },
+    [onKeyUp, onKeyUpPress]
   );
 
   let _tabIndex: ViewProps['tabIndex'];
@@ -223,14 +258,13 @@ function Pressable(props: Props): ReactNode {
   return (
     <View
       {...rest}
-      {...pressEventHandlers}
+      {...(eventHandlers as unknown as ViewProps)}
       aria-disabled={disabled ?? rest['aria-disabled']}
       disabled={disabled}
-      onBlur={blurHandler}
       onContextMenu={contextMenuHandler}
-      onFocus={focusHandler}
       onKeyDown={keyDownHandler}
-      ref={setRef}
+      onKeyUp={keyUpHandler}
+      ref={ref}
       style={[
         disabled ? styles.disabled : styles.active,
         typeof style === 'function' ? style(interactionState) : style

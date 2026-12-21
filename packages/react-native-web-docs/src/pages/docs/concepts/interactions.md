@@ -87,30 +87,30 @@ Called when a key is released. (Capture phase.)
 
 "Responder" interactions are available on supporting elements. The Responder System allows views and gesture recognizers to opt-in to negotiating over a single, global “interaction lock”. For a view to become the “responder” means that pointer interactions are exclusive to that view and none other. A view can negotiate to become the “responder” without requiring knowledge of other views. A more specialized API for working with multi-pointer gestures is available by using the [PanResponder]({{ '/docs/pan-responder' | url }}) module.
 
-A view can become the "responder" after the following native events: `scroll`, `touchstart`, `touchmove`, `mousedown`, `mousemove`. If nothing is already the "responder", the event propagates to (capture) and from (bubble) the event target until a view returns `true` for `on*SetResponder(Capture)`. If a view is _currently_ the responder, the negotiation event propagates to (capture) and from (bubble) the lowest common ancestor of the event target and the current responder. Then negotiation happens between the current responder and the view that wants to become the responder.
+A view can become the "responder" after the following native events: `pointerdown`, `pointermove`, `scroll`, and a text selection change while a pointer is active. If nothing is already the "responder", the event propagates to (capture) and from (bubble) the event target until a view returns `true` for `on*SetResponder(Capture)`. If a view is _currently_ the responder, the negotiation event propagates to (capture) and from (bubble) the lowest common ancestor of the event target and the current responder. Then negotiation happens between the current responder and the view that wants to become the responder.
 
-NOTE: For historical reasons (originating from React Native), mouse interactions are represented as a single `touch`.
+NOTE: For historical reasons (originating from React Native), each active pointer (mouse, pen or touch) is represented as a `touch`. A mouse pointer is active while its primary button is pressed. A pointer cancelled by the browser, for example when a touch starts a scroll, terminates the responder: use the `touchAction` style to keep a gesture.
 
 ### Negotiation props
 
 A view can become the responder by using the negotiation callbacks. During the capture phase the deepest node is called last. During the bubble phase the deepest node is called first. The capture phase should be used when a view wants to prevent a descendant from becoming the responder. The first view to return `true` from any of the `on*ShouldSetResponderCapture` / `on*ShouldSetResponder` callbacks will either become the responder or enter into negotiation with the existing responder.
 
-N.B. If `stopPropagation` is called on the event for any of the negotiation callbacks, it only stops further negotiation within the Responder System. It will not stop the propagation of the native event (which has already bubbled to the `document` by this time.)
+N.B. As in React Native, calling `stopPropagation` on the event of a negotiation callback does not stop the negotiation. It does not stop the propagation of the native event either (which has already bubbled to the `document` by this time.)
 
 {% call macro.prop('onStartShouldSetResponder?', '(event: GestureResponderEvent) => boolean') %}
-On `mousedown` or `touchstart`, should this view attempt to become the responder? If the view is not the responder, this callback may be called for every pointer start on the view.
+On `pointerdown`, should this view attempt to become the responder? If the view is not the responder, this callback may be called for every pointer start on the view.
 {% endcall %}
 
 {% call macro.prop('onStartShouldSetResponderCapture?', '(event: GestureResponderEvent) => boolean') %}
-On `mousedown` or `touchstart`, should this view attempt to become the responder during the capture phase? If the view is not the responder, this callback may be called for every pointer start on the view.
+On `pointerdown`, should this view attempt to become the responder during the capture phase? If the view is not the responder, this callback may be called for every pointer start on the view.
 {% endcall %}
 
 {% call macro.prop('onMoveShouldSetResponder?', '(event: GestureResponderEvent) => boolean') %}
-On `mousemove` or `touchmove` for an active pointer, should this view attempt to become the responder? If the view is not the responder, this callback may be called for every pointer move on the view.
+On `pointermove` for an active pointer, should this view attempt to become the responder? If the view is not the responder, this callback may be called for every pointer move on the view.
 {% endcall %}
 
 {% call macro.prop('onMoveShouldSetResponderCapture?', '(event: GestureResponderEvent) => boolean') %}
-On `mousemove` or `touchmove` for an active pointer, should this view attempt to become the responder during the capture phase? If the view is not the responder, this callback may be called for every pointer move on the view.
+On `pointermove` for an active pointer, should this view attempt to become the responder during the capture phase? If the view is not the responder, this callback may be called for every pointer move on the view.
 {% endcall %}
 
 {% call macro.prop('onScrollShouldSetResponder?', '(event: GestureResponderEvent) => boolean') %}
@@ -134,7 +134,7 @@ The view is granted the responder and is now responding to pointer events. The l
 {% endcall %}
 
 {% call macro.prop('onResponderReject?', '(event: GestureResponderEvent) => void') %}
-The view was not granted the responder. It was rejected because another view is already the responder and will not release it.
+The view was not granted the responder. It was rejected because another view is already the responder and will not release it. As in React Native, `onResponderGrant` is called on the view first, before the responder is asked to release it.
 {% endcall %}
 
 {% call macro.prop('onResponderTerminate?', '(event: GestureResponderEvent) => void') %}
@@ -158,18 +158,19 @@ A pointer up event occurred on the screen. The responder is notified of all end 
 {% endcall %}
 
 {% call macro.prop('onResponderRelease?', '(event: GestureResponderEvent) => void') %}
-As soon as there are no more pointers that _started_ inside descendants of the responder, this callback is called on the responder and the interaction lock is released. This is the point at which you should provide visual feedback for users that the interaction is over.
+As soon as no pointer is active, this callback is called on the responder and the interaction lock is released. This is the point at which you should provide visual feedback for users that the interaction is over.
 {% endcall %}
 
 ### GestureResponderEvent
 
-Every callback is called with a `GestureResponderEvent` event. Data derived from the native events, e.g., the native `target` and pointer coordinates, can be used to determine the return value of the negotiation callbacks, etc.
+Every callback is called with a `GestureResponderEvent` event. As in React Native, it is a DOM `Event` that is never dispatched, named after its callback without `on` (e.g. `responderGrant`). Data derived from the native events, e.g., the native `target` and pointer coordinates, can be used to determine the return value of the negotiation callbacks, etc.
 
 {% call macro.prop('currentTarget', 'EventTarget') %}
-The DOM element acting as the responder view.
+The DOM element of the view that the callback belongs to. As in React Native, it is `null` after the callback returns.
 {% endcall %}
 
 {% call macro.prop('defaultPrevented', 'boolean') %}
+Whether `preventDefault()` was called on this event. On the web, `preventDefault()` also prevents the default of the DOM pointer event.
 {% endcall %}
 
 {% call macro.prop('eventPhase', 'number') %}
@@ -185,13 +186,17 @@ The DOM element acting as the responder view.
 {% endcall %}
 
 {% call macro.prop('nativeEvent', 'NativeTouchEvent') %}
-A touch-like object built from the DOM mouse or touch event, with `touches`, `changedTouches`, `locationX`, `locationY`, `pageX`, `pageY` and `timestamp`.
+A touch-like object built from the DOM pointer event, with `touches`, `changedTouches`, `locationX`, `locationY`, `pageX`, `pageY` and `timestamp`.
 {% endcall %}
 
 {% call macro.prop('target', 'EventTarget') %}
 {% endcall %}
 
 {% call macro.prop('timeStamp', 'number') %}
+{% endcall %}
+
+{% call macro.prop('type', 'string') %}
+The callback name without `on`, e.g. `responderGrant`.
 {% endcall %}
 
 {% call macro.prop('touchHistory', 'TouchHistory') %}

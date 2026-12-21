@@ -204,6 +204,121 @@ describe('components/Pressable', () => {
     expect(onContextMenu).toHaveBeenCalled();
   });
 
+  test('press interaction (disabled)', () => {
+    const onPress = vi.fn();
+    const onPressIn = vi.fn();
+    const ref = createRef<HostNode>();
+    render(
+      <Pressable
+        disabled={true}
+        onPress={onPress}
+        onPressIn={onPressIn}
+        ref={ref}
+      />
+    );
+    act(() => {
+      domEvent.pointerdown(ref.current);
+      domEvent.pointerup(ref.current);
+      domEvent.keydown(ref.current, { key: 'Enter' });
+      domEvent.keyup(ref.current, { key: 'Enter' });
+      vi.runAllTimers();
+    });
+    expect(onPressIn).not.toHaveBeenCalled();
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  describe('press config', () => {
+    test('hitSlop and pressRetentionOffset extend the press rect', () => {
+      const onPress = vi.fn();
+      const ref = createRef<HostNode>();
+      render(
+        <Pressable
+          hitSlop={{ left: 5 }}
+          onPress={onPress}
+          pressRetentionOffset={10}
+          ref={ref}
+        />
+      );
+      const element = ref.current as unknown as HTMLElement;
+      element.getBoundingClientRect = () => new DOMRect(0, 0, 100, 50);
+      for (const [x, isPress] of [
+        [-14, true],
+        [-15, false]
+      ] as const) {
+        onPress.mockClear();
+        act(() => {
+          domEvent.pointerdown(element, { x: 50, y: 25 });
+          domEvent.pointerup(document.body, { x, y: 25 });
+        });
+        expect(onPress).toHaveBeenCalledTimes(isPress ? 1 : 0);
+      }
+    });
+
+    test('unstable_pressDelay delays onPressIn', () => {
+      const onPressIn = vi.fn();
+      const ref = createRef<HostNode>();
+      render(
+        <Pressable onPressIn={onPressIn} ref={ref} unstable_pressDelay={100} />
+      );
+      act(() => {
+        domEvent.pointerdown(ref.current);
+        vi.advanceTimersByTime(99);
+      });
+      expect(onPressIn).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onPressIn).toHaveBeenCalledOnce();
+    });
+
+    test('delayHoverIn and delayHoverOut', () => {
+      vi.setSystemTime(Date.now() + 60_000);
+      const onHoverIn = vi.fn();
+      const onHoverOut = vi.fn();
+      const ref = createRef<HostNode>();
+      render(
+        <Pressable
+          delayHoverIn={100}
+          delayHoverOut={100}
+          onHoverIn={onHoverIn}
+          onHoverOut={onHoverOut}
+          ref={ref}
+        />
+      );
+      act(() => {
+        domEvent.pointerover(ref.current);
+        vi.advanceTimersByTime(99);
+      });
+      expect(onHoverIn).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1);
+        domEvent.pointerout(ref.current);
+        vi.advanceTimersByTime(99);
+      });
+      expect(onHoverIn).toHaveBeenCalledOnce();
+      expect(onHoverOut).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onHoverOut).toHaveBeenCalledOnce();
+    });
+
+    test('cancelable: false keeps the press on scroll', () => {
+      const onPress = vi.fn();
+      const ref = createRef<HostNode>();
+      const { container } = render(
+        <Pressable cancelable={false} onPress={onPress} ref={ref} />
+      );
+      act(() => {
+        domEvent.pointerdown(ref.current, { pointerType: 'touch' });
+        domEvent.pointermove(ref.current, { pointerType: 'touch', y: 20 });
+        domEvent.scroll(container);
+        domEvent.pointerup(ref.current, { pointerType: 'touch', y: 20 });
+      });
+      expect(onPress).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('press interaction (keyboard)', () => {
     test('trigger press when keyup is on the same element', () => {
       const onPress = vi.fn();
@@ -225,6 +340,7 @@ describe('components/Pressable', () => {
             onPressIn={onPressIn}
             onPressOut={onPressOut}
             ref={ref}
+            role="checkbox"
             style={({ pressed }) => [pressed && { outlineColor: 'blue' }]}
           />
         ) : null;
@@ -233,13 +349,13 @@ describe('components/Pressable', () => {
       const { container } = render(<TestCase />);
       expect(container.firstChild).toMatchSnapshot();
       act(() => {
-        domEvent.keydown(ref.current, { key: 'Enter' });
+        domEvent.keydown(ref.current, { key: ' ' });
         vi.runAllTimers();
       });
       expect(onPressIn).toHaveBeenCalled();
       expect(container.firstChild).toMatchSnapshot();
       act(() => {
-        domEvent.keyup(ref.current, { key: 'Enter' });
+        domEvent.keyup(ref.current, { key: ' ' });
         vi.runAllTimers();
       });
       expect(onPressOut).toHaveBeenCalled();
@@ -258,17 +374,30 @@ describe('components/Pressable', () => {
               onPress(e);
             }}
             ref={firstRef}
+            role="checkbox"
           />
         );
       }
 
       render(<TestCase />);
       act(() => {
-        domEvent.keydown(firstRef.current, { key: 'Enter' });
-        domEvent.keyup(document.body, { key: 'Enter' });
+        domEvent.keydown(firstRef.current, { key: ' ' });
+        domEvent.keyup(document.body, { key: ' ' });
         vi.runAllTimers();
       });
       expect(onPress).not.toHaveBeenCalled();
+    });
+
+    test('trigger press on Enter keydown, as a native button does', () => {
+      const onPress = vi.fn();
+      const ref = createRef<HostNode>();
+
+      render(<Pressable onPress={onPress} ref={ref} />);
+
+      act(() => {
+        domEvent.keydown(ref.current, { key: 'Enter' });
+      });
+      expect(onPress).toHaveBeenCalledOnce();
     });
 
     test('trigger press when role is "link"', () => {
@@ -383,6 +512,7 @@ describe('components/Pressable', () => {
 
   test('ignore keyboard press from a nested text input', () => {
     const onKeyDown = vi.fn();
+    const onKeyUp = vi.fn();
     const onPress = vi.fn();
     const onPressIn = vi.fn();
     const inputRef = createRef<HostNode>();
@@ -392,6 +522,7 @@ describe('components/Pressable', () => {
       return (
         <Pressable
           onKeyDown={onKeyDown}
+          onKeyUp={onKeyUp}
           onPress={onPress}
           onPressIn={onPressIn}
         >
@@ -414,6 +545,7 @@ describe('components/Pressable', () => {
     });
 
     expect(onKeyDown).toHaveBeenCalledTimes(3);
+    expect(onKeyUp).toHaveBeenCalledTimes(3);
     expect(onPressIn).not.toHaveBeenCalled();
     expect(onPress).not.toHaveBeenCalled();
   });

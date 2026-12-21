@@ -2,11 +2,11 @@
 
 The Responder Event System is a gesture system that manages the lifecycle of gestures. It was designed for [React Native](https://reactnative.dev/docs/next/gesture-responder-system) to help support the development of native-quality gestures. A pointer may transition through several different phases while the gesture is being determined (e.g., tap, scroll, swipe) and be used simultaneously alongside other pointers. The Responder Event System provides a single, global “interaction lock” on views. For a view to become the “responder” means that pointer interactions are exclusive to that view and none other. A view can negotiate to become the “responder” without requiring knowledge of other views.
 
-NOTE: Although the responder events mention only `touches`, this is for historical reasons (originating from React Native); the system does respond to mouse events which are converted into emulated touches. In the future we could adjust the events to align more with the `PointerEvent` API which would remove this ambiguity and surface more information to developers (e.g., `pointerType`).
+NOTE: The responder events mention only `touches` because they come from React Native. The system listens to Pointer Events: each active pointer (mouse, pen or touch) is reported as a touch. A mouse pointer is active while its primary button is pressed.
 
 ## How it works
 
-A view can become the "responder" after the following native events: `scroll`, `selectionchange`, `touchstart`, `touchmove`, `mousedown`, `mousemove`. If nothing is already the "responder", the event propagates to (capture) and from (bubble) the event target until a view returns `true` for `on*ShouldSetResponder(Capture)`.
+A view can become the "responder" after the following native events: `pointerdown`, `pointermove`, `scroll`, and a text selection change while a pointer is active. If nothing is already the "responder", the event propagates to (capture) and from (bubble) the event target until a view returns `true` for `on*ShouldSetResponder(Capture)`.
 
 If something is _already_ the responder, the negotiation event propagates to (capture) and from (bubble) the lowest common ancestor of the event target and the current responder. Then negotiation happens between the current responder and the view that wants to become the responder.
 
@@ -51,7 +51,7 @@ function View(props) {
 
 A view can become the responder by using the negotiation methods. During the capture phase the deepest node is called last. During the bubble phase the deepest node is called first. The capture phase should be used when a view wants to prevent a descendant from becoming the responder. The first view to return `true` from any of the `on*ShouldSetResponderCapture`/`on*ShouldSetResponder` methods will either become the responder or enter into negotiation with the existing responder.
 
-N.B. If `stopPropagation` is called on the event for any of the negotiation methods, it only stops further negotiation within the Responder System. It will not stop the propagation of the native event (which has already bubbled to the `document` by this time.)
+N.B. As in React Native, calling `stopPropagation` on the event of a negotiation method does not stop the negotiation. It does not stop the propagation of the native event either (which has already bubbled to the `document` by this time.)
 
 #### onStartShouldSetResponder / onStartShouldSetResponderCapture
 
@@ -67,7 +67,7 @@ On scroll, should this view attempt to become the responder? If the view is not 
 
 #### onSelectionChangeShouldSetResponder / onSelectionChangeShouldSetResponderCapture
 
-On text selection change, should this view attempt to become the responder? Does not capture or bubble and is only called on the view that is the first ancestor of the selection `anchorNode`.
+On text selection change while a pointer is active, should this view attempt to become the responder? The event path starts from the `select` target, or from the selection `anchorNode` for `selectionchange`.
 
 #### onResponderTerminationRequest
 
@@ -83,7 +83,7 @@ The view is granted the responder and is now responding to pointer events. The l
 
 #### onResponderReject
 
-The view was not granted the responder. It was rejected because another view is already the responder and will not release it.
+The view was not granted the responder. It was rejected because another view is already the responder and will not release it. As in React Native, `onResponderGrant` is called on the view first, before the responder is asked to release it.
 
 #### onResponderTerminate
 
@@ -107,11 +107,11 @@ A pointer up event occurred on the screen. The responder is notified of all end 
 
 #### onResponderRelease
 
-As soon as there are no more pointers that _started_ inside descendants of the responder, this method is called on the responder and the interaction lock is released. This is the point at which you should provide visual feedback for users that the interaction is over.
+As soon as no pointer is active, this method is called on the responder and the interaction lock is released. This is the point at which you should provide visual feedback for users that the interaction is over.
 
 ### Responder events
 
-Every method is called with a responder event. The type of the event is shown below. The `currentTarget` of the event is always `null` for the negotiation methods. Data derived from the native events, e.g., the native `target` and pointer coordinates, can be used to determine the return value of the negotiation methods, etc.
+Every method is called with a responder event. The type of the event is shown below. The `currentTarget` of the event is the view that the method belongs to. As in React Native, it is `null` after the method returns. Data derived from the native events, e.g., the native `target` and pointer coordinates, can be used to determine the return value of the negotiation methods, etc.
 
 ## Types
 
@@ -136,21 +136,21 @@ type ResponderCallbacks = {
 };
 ```
 
+As in React Native, a responder event is a DOM `Event` that is never dispatched. Its `type` is the callback name without `on` (e.g. `responderGrant`). Its default and propagation state are its own: `preventDefault()` also prevents the default of the DOM event, the only way to stop a browser default.
+
 ```js
-type ResponderEvent = {
-  // The DOM element acting as the responder view
+type ResponderEvent = Event & {
+  // The DOM element of the view that the method belongs to, until it returns
   currentTarget: ?HTMLElement,
-  defaultPrevented: boolean,
-  eventPhase: ?number,
+  dispatchConfig: {
+    registrationName?: string,
+    phasedRegistrationNames?: { bubbled: string, captured: string }
+  },
   isDefaultPrevented: () => boolean,
   isPropagationStopped: () => boolean,
-  isTrusted: boolean,
-  preventDefault: () => void,
-  stopPropagation: () => void,
   nativeEvent: TouchEvent,
   persist: () => void,
   target: HTMLElement,
-  timeStamp: number,
   touchHistory: $ReadOnly<{|
     indexOfSingleActiveTouch: number,
     mostRecentTimeStamp: number,
@@ -178,15 +178,15 @@ type TouchEvent = {
   force: number,
   // ID of the touch
   identifier: number,
-  // The X position of the pointer, relative to the currentTarget
+  // The X position of the pointer, relative to the target
   locationX: number,
-  // The Y position of the pointer, relative to the currentTarget
+  // The Y position of the pointer, relative to the target
   locationY: number,
   // The X position of the pointer, relative to the page
   pageX: number,
   // The Y position of the pointer, relative to the page
   pageY: number,
-  // The DOM element receiving the pointer event
+  // The DOM element where the touch started
   target: HTMLElement,
   // A time identifier for the pointer, useful for velocity calculation
   timestamp: number,

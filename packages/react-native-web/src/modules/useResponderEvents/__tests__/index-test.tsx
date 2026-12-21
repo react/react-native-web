@@ -26,6 +26,9 @@ type DivRef = RefObject<HTMLDivElement | null>;
 
 const pointerTypes = ['mouse', 'touch', 'pen'] as const;
 
+// As in React Native, the current target is only set during the callback
+const getCurrentTarget = (event: ResponderEvent) => event.currentTarget;
+
 describe('useResponderEvents', () => {
   afterEach(() => {
     // make sure all tests end with the current responder being reset
@@ -236,7 +239,7 @@ describe('useResponderEvents', () => {
     test.for(pointerTypes)(
       'start grants responder to grandParent: %s',
       (pointerType) => {
-        let grantCurrentTarget: ResponderEvent['currentTarget'];
+        let grantCurrentTarget: ResponderEvent['currentTarget'] = null;
         const grandParentCallbacks = {
           onStartShouldSetResponderCapture: vi.fn((e: ResponderEvent) => {
             return true;
@@ -1000,7 +1003,7 @@ describe('useResponderEvents', () => {
       parentRef = createRef<HTMLDivElement>();
     });
 
-    test('scroll does not bubble to parent', () => {
+    test('scroll bubbles to parent, with or without a pointer, as in React Native', () => {
       const parentCallbacks = {
         onScrollShouldSetResponder: vi.fn(() => true)
       };
@@ -1016,14 +1019,11 @@ describe('useResponderEvents', () => {
 
       // render
       render(<Component />);
-      // gesture start
-      domEvent.pointerdown(targetRef.current);
+      // scroll with no pointer
       domEvent.scroll(targetRef.current);
-      // no bubble
-      expect(parentCallbacks.onScrollShouldSetResponder).toHaveBeenCalledTimes(
-        0
-      );
-      expect(getResponderNode()).toBeNull();
+      // bubble
+      expect(parentCallbacks.onScrollShouldSetResponder).toHaveBeenCalledOnce();
+      expect(getResponderNode()).toBe(parentRef.current);
     });
 
     test.for(pointerTypes)(
@@ -1078,7 +1078,7 @@ describe('useResponderEvents', () => {
       (pointerType) => {
         const targetCallbacks = {
           onStartShouldSetResponder: vi.fn(() => true),
-          onResponderStart: vi.fn()
+          onResponderStart: vi.fn(getCurrentTarget)
         };
 
         const Component = () => {
@@ -1091,12 +1091,9 @@ describe('useResponderEvents', () => {
         // gesture start
         domEvent.pointerdown(targetRef.current, { pointerType });
         // responder start
-        expect(
-          targetCallbacks.onResponderStart
-        ).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            currentTarget: targetRef.current
-          })
+        expect(targetCallbacks.onResponderStart).toHaveBeenCalledOnce();
+        expect(targetCallbacks.onResponderStart).toHaveReturnedWith(
+          targetRef.current
         );
       }
     );
@@ -1121,7 +1118,7 @@ describe('useResponderEvents', () => {
           (pointerType) => {
             const targetCallbacks = {
               [shouldSetResponder]: vi.fn(() => true),
-              onResponderMove: vi.fn()
+              onResponderMove: vi.fn(getCurrentTarget)
             };
 
             const Component = () => {
@@ -1135,12 +1132,9 @@ describe('useResponderEvents', () => {
             domEvent.pointerdown(targetRef.current, { pointerType });
             domEvent.pointermove(targetRef.current, { pointerType });
             // responder move
-            expect(
-              targetCallbacks.onResponderMove
-            ).toHaveBeenCalledExactlyOnceWith(
-              expect.objectContaining({
-                currentTarget: targetRef.current
-              })
+            expect(targetCallbacks.onResponderMove).toHaveBeenCalledOnce();
+            expect(targetCallbacks.onResponderMove).toHaveReturnedWith(
+              targetRef.current
             );
           }
         );
@@ -1164,7 +1158,7 @@ describe('useResponderEvents', () => {
       (pointerType) => {
         const targetCallbacks = {
           onStartShouldSetResponder: vi.fn(() => true),
-          onResponderEnd: vi.fn()
+          onResponderEnd: vi.fn(getCurrentTarget)
         };
 
         const Component = () => {
@@ -1177,10 +1171,9 @@ describe('useResponderEvents', () => {
         // gesture start & end
         domEvent.press(targetRef.current, { pointerType });
         // responder end
-        expect(targetCallbacks.onResponderEnd).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            currentTarget: targetRef.current
-          })
+        expect(targetCallbacks.onResponderEnd).toHaveBeenCalledOnce();
+        expect(targetCallbacks.onResponderEnd).toHaveReturnedWith(
+          targetRef.current
         );
       }
     );
@@ -1202,7 +1195,7 @@ describe('useResponderEvents', () => {
       (pointerType) => {
         const targetCallbacks = {
           onStartShouldSetResponder: vi.fn(() => true),
-          onResponderRelease: vi.fn()
+          onResponderRelease: vi.fn(getCurrentTarget)
         };
 
         const Component = () => {
@@ -1217,12 +1210,9 @@ describe('useResponderEvents', () => {
         domEvent.press(targetRef.current, { pointerType, pointerId: 2 });
         domEvent.pointerup(targetRef.current, { pointerType, pointerId: 1 });
         // responder release
-        expect(
-          targetCallbacks.onResponderRelease
-        ).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            currentTarget: targetRef.current
-          })
+        expect(targetCallbacks.onResponderRelease).toHaveBeenCalledOnce();
+        expect(targetCallbacks.onResponderRelease).toHaveReturnedWith(
+          targetRef.current
         );
       }
     );
@@ -1245,7 +1235,7 @@ describe('useResponderEvents', () => {
         const targetCallbacks = {
           onStartShouldSetResponder: vi.fn(() => true),
           onResponderEnd: vi.fn(),
-          onResponderTerminate: vi.fn(),
+          onResponderTerminate: vi.fn(getCurrentTarget),
           onResponderTerminationRequest: vi.fn(() => false)
         };
 
@@ -1261,12 +1251,9 @@ describe('useResponderEvents', () => {
         domEvent.pointercancel(targetRef.current, { pointerType });
         // responder terminates
         expect(targetCallbacks.onResponderEnd).toHaveBeenCalledOnce();
-        expect(
-          targetCallbacks.onResponderTerminate
-        ).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({
-            currentTarget: targetRef.current
-          })
+        expect(targetCallbacks.onResponderTerminate).toHaveBeenCalledOnce();
+        expect(targetCallbacks.onResponderTerminate).toHaveReturnedWith(
+          targetRef.current
         );
       }
     );
@@ -1642,6 +1629,434 @@ describe('useResponderEvents', () => {
    * Negotiation of responder from common ancestor
    */
 
+  test('each callback gets its own event', () => {
+    const parentRef = createRef<HTMLDivElement>();
+    const targetRef = createRef<HTMLDivElement>();
+    const events: Array<[string, ResponderEvent, EventTarget | null]> = [];
+    const log =
+      (name: string, result = false) =>
+      (event: ResponderEvent) => {
+        events.push([name, event, event.currentTarget ?? null]);
+        return result;
+      };
+
+    const Component = () => {
+      useResponderEvents(parentRef, {
+        onMoveShouldSetResponderCapture: log('parentShouldSet', true),
+        onResponderGrant: log('parentGrant'),
+        onResponderMove: log('parentMove')
+      });
+      useResponderEvents(targetRef, {
+        onResponderGrant: log('targetGrant'),
+        onResponderStart: log('targetStart'),
+        onResponderTerminate: log('targetTerminate'),
+        onResponderTerminationRequest: log('targetTerminationRequest', true),
+        onStartShouldSetResponder: log('targetShouldSet', true)
+      });
+      return (
+        <div ref={parentRef}>
+          <div ref={targetRef} />
+        </div>
+      );
+    };
+
+    render(<Component />);
+    const parent = parentRef.current;
+    const target = targetRef.current;
+    domEvent.pointerdown(target, { pointerType: 'touch', pointerId: 1 });
+    domEvent.pointermove(target, { pointerType: 'touch', pointerId: 1 });
+
+    // Read after all callbacks ran
+    expect(
+      events.map(([name, event, currentTarget]) => [
+        name,
+        currentTarget,
+        event.dispatchConfig
+      ])
+    ).toEqual([
+      [
+        'targetShouldSet',
+        target,
+        {
+          phasedRegistrationNames: {
+            bubbled: 'onStartShouldSetResponder',
+            captured: 'onStartShouldSetResponderCapture'
+          }
+        }
+      ],
+      ['targetGrant', target, { registrationName: 'onResponderGrant' }],
+      ['targetStart', target, { registrationName: 'onResponderStart' }],
+      [
+        'parentShouldSet',
+        parent,
+        {
+          phasedRegistrationNames: {
+            bubbled: 'onMoveShouldSetResponder',
+            captured: 'onMoveShouldSetResponderCapture'
+          }
+        }
+      ],
+      ['parentGrant', parent, { registrationName: 'onResponderGrant' }],
+      [
+        'targetTerminationRequest',
+        target,
+        { registrationName: 'onResponderTerminationRequest' }
+      ],
+      ['targetTerminate', target, { registrationName: 'onResponderTerminate' }],
+      ['parentMove', parent, { registrationName: 'onResponderMove' }]
+    ]);
+    expect(new Set(events.map(([, event]) => event)).size).toBe(events.length);
+    // As in React Native, each event is a DOM event named after its callback.
+    // Its current target is unset after the callback.
+    expect(
+      events.map(([, event]) => [event.type, event.bubbles, event.cancelable])
+    ).toEqual([
+      ['startShouldSetResponder', true, true],
+      ['responderGrant', false, true],
+      ['responderStart', false, true],
+      ['moveShouldSetResponder', true, true],
+      ['responderGrant', false, true],
+      ['responderTerminationRequest', false, true],
+      ['responderTerminate', false, true],
+      ['responderMove', false, true]
+    ]);
+    for (const [, event] of events) {
+      expect(event).toBeInstanceOf(Event);
+      expect(event.currentTarget).toBeNull();
+    }
+  });
+
+  test.for(['mouse', 'touch'] as const)(
+    'locationX and locationY are relative to the touch target, as in React Native: %s',
+    (pointerType) => {
+      const parentRef = createRef<HTMLDivElement>();
+      const targetRef = createRef<HTMLDivElement>();
+      const events: Record<string, ResponderEvent> = {};
+      const keep = (name: string) => (event: ResponderEvent) => {
+        events[name] = event;
+      };
+
+      const Component = () => {
+        useResponderEvents(parentRef, {
+          onMoveShouldSetResponderCapture: () => true,
+          onResponderGrant: keep('parentGrant')
+        });
+        useResponderEvents(targetRef, {
+          onResponderTerminate: keep('targetTerminate'),
+          onStartShouldSetResponder: () => true
+        });
+        return (
+          <div ref={parentRef}>
+            <div ref={targetRef} />
+          </div>
+        );
+      };
+
+      render(<Component />);
+      const parent = parentRef.current;
+      const target = targetRef.current;
+      assert(parent != null && target != null);
+      parent.getBoundingClientRect = () => new DOMRect(0, 0, 300, 300);
+      target.getBoundingClientRect = () => new DOMRect(100, 50, 100, 100);
+
+      domEvent.pointerdown(target, { pointerType, x: 120, y: 70 });
+      domEvent.pointermove(target, { pointerType, x: 150, y: 80 });
+
+      const { parentGrant, targetTerminate } = events;
+      assert(parentGrant != null && targetTerminate != null);
+      // The parent is the currentTarget, but the child is the touch target
+      for (const { nativeEvent } of [parentGrant, targetTerminate]) {
+        expect(nativeEvent.locationX).toBe(50);
+        expect(nativeEvent.locationY).toBe(30);
+        expect(nativeEvent.changedTouches[0]?.locationX).toBe(50);
+        expect(nativeEvent.changedTouches[0]?.locationY).toBe(30);
+      }
+    }
+  );
+
+  test('terminateResponder calls onResponderTerminate with its name', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const onResponderTerminate = vi.fn((event: ResponderEvent) => [
+      event.currentTarget,
+      event.dispatchConfig
+    ]);
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderTerminate,
+        onStartShouldSetResponder: () => true
+      });
+      return <div ref={targetRef} />;
+    };
+    render(<Component />);
+    domEvent.pointerdown(targetRef.current, { pointerType: 'touch' });
+    terminateResponder();
+    expect(onResponderTerminate).toHaveReturnedWith([
+      targetRef.current,
+      { registrationName: 'onResponderTerminate' }
+    ]);
+  });
+
+  test('an error in a responder callback does not stop the dispatch, as in React Native', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const grantError = new Error('grant');
+    const onResponderStart = vi.fn(() => {
+      throw new Error('start');
+    });
+    const terminateError = new Error('terminate');
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderGrant: () => {
+          throw grantError;
+        },
+        onResponderStart,
+        onResponderTerminate: () => {
+          throw terminateError;
+        },
+        onStartShouldSetResponder: () => true
+      });
+      return <div ref={targetRef} />;
+    };
+    render(<Component />);
+    const errors: Array<unknown> = [];
+    const onError = (event: ErrorEvent) => {
+      event.preventDefault();
+      errors.push(event.error);
+    };
+    window.addEventListener('error', onError);
+    try {
+      domEvent.pointerdown(targetRef.current, { pointerType: 'touch' });
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    // The first error is thrown after the dispatch
+    expect(onResponderStart).toHaveBeenCalledOnce();
+    expect(errors).toEqual([grantError]);
+    expect(getResponderNode()).toBe(targetRef.current);
+    expect(() => terminateResponder()).toThrow(terminateError);
+    expect(getResponderNode()).toBeNull();
+  });
+
+  test('a selection change negotiates during a touch, as in React Native', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const onResponderGrant = vi.fn();
+    const onSelectionChangeShouldSetResponder = vi.fn(() => true);
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderGrant,
+        onSelectionChangeShouldSetResponder
+      });
+      return <div ref={targetRef}>text selection test</div>;
+    };
+    render(<Component />);
+    const text = targetRef.current?.firstChild;
+    assert(text != null);
+    act(() => {
+      window.getSelection()?.setBaseAndExtent(text, 0, text, 4);
+      domEvent.selectionchange();
+    });
+    // No touch
+    expect(onSelectionChangeShouldSetResponder).not.toHaveBeenCalled();
+    act(() => {
+      domEvent.pointerdown(targetRef.current, { pointerType: 'touch' });
+      domEvent.selectionchange();
+    });
+    expect(onResponderGrant).toHaveBeenCalledOnce();
+    expect(getResponderNode()).toBe(targetRef.current);
+  });
+
+  test('a text input selection negotiates during a touch, as in React Native', () => {
+    const inputRef = createRef<HTMLInputElement>();
+    const onSelectionChangeShouldSetResponder = vi.fn(() => true);
+    const Component = () => {
+      useResponderEvents(inputRef, { onSelectionChangeShouldSetResponder });
+      return <input defaultValue="text" ref={inputRef} />;
+    };
+    render(<Component />);
+    act(() => {
+      domEvent.pointerdown(inputRef.current, { pointerType: 'touch' });
+      inputRef.current?.setSelectionRange(0, 4);
+      domEvent.select(inputRef.current);
+    });
+    expect(onSelectionChangeShouldSetResponder).toHaveBeenCalledOnce();
+    expect(getResponderNode()).toBe(inputRef.current);
+  });
+
+  test('preventDefault and stopPropagation mark their own responder event', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const events: Array<ResponderEvent> = [];
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderGrant: (event: ResponderEvent) => {
+          event.preventDefault();
+          event.stopPropagation();
+          events.push(event);
+        },
+        onResponderStart: (event: ResponderEvent) => {
+          events.push(event);
+        },
+        onStartShouldSetResponder: () => true
+      });
+      return <div ref={targetRef} />;
+    };
+    render(<Component />);
+    const preventDefault = vi.fn();
+    domEvent.pointerdown(targetRef.current, {
+      pointerType: 'touch',
+      preventDefault
+    });
+    // As in React Native, each responder event has its own state
+    expect(
+      events.map((event) => [
+        event.defaultPrevented,
+        event.isDefaultPrevented(),
+        event.isPropagationStopped()
+      ])
+    ).toEqual([
+      [true, true, true],
+      [false, false, false]
+    ]);
+    // On the web, only the DOM event can prevent a browser default
+    expect(preventDefault).toHaveBeenCalledOnce();
+  });
+
+  test('a pointer keeps the target where it started, as in React Native', () => {
+    const outsideRef = createRef<HTMLDivElement>();
+    const parentRef = createRef<HTMLDivElement>();
+    const targetRef = createRef<HTMLDivElement>();
+    let grantTarget: EventTarget | null = null;
+    const Component = () => {
+      useResponderEvents(parentRef, {
+        onMoveShouldSetResponder: () => true,
+        onResponderGrant: (event: ResponderEvent) => {
+          grantTarget = event.nativeEvent.target;
+        }
+      });
+      useResponderEvents(targetRef, { onStartShouldSetResponder: () => true });
+      return (
+        <div>
+          <div ref={parentRef}>
+            <div ref={targetRef} />
+          </div>
+          <div ref={outsideRef} />
+        </div>
+      );
+    };
+    render(<Component />);
+    // The mouse moves out of the parent: the parent is still asked
+    domEvent.pointerdown(targetRef.current, { pointerType: 'mouse' });
+    domEvent.pointermove(outsideRef.current, { pointerType: 'mouse' });
+    expect(getResponderNode()).toBe(parentRef.current);
+    expect(grantTarget).toBe(targetRef.current);
+  });
+
+  test('the touch history tracks the active touches', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    let touchHistory!: ResponderEvent['touchHistory'];
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderEnd: (event: ResponderEvent) => {
+          touchHistory = event.touchHistory;
+        },
+        onStartShouldSetResponder: () => true
+      });
+      return <div ref={targetRef} />;
+    };
+    render(<Component />);
+    const pointerType = 'touch';
+    domEvent.pointerdown(targetRef.current, {
+      pointerType,
+      pointerId: 1,
+      x: 10
+    });
+    domEvent.pointerdown(targetRef.current, {
+      pointerType,
+      pointerId: 2,
+      x: 20
+    });
+    domEvent.pointermove(targetRef.current, {
+      pointerType,
+      pointerId: 1,
+      x: 15
+    });
+    domEvent.pointerup(targetRef.current, { pointerType, pointerId: 1, x: 30 });
+    expect(touchHistory).toMatchObject({
+      indexOfSingleActiveTouch: 1,
+      numberActiveTouches: 1
+    });
+    expect(touchHistory.touchBank[0]).toMatchObject({
+      currentPageX: 30,
+      previousPageX: 15,
+      startPageX: 10,
+      touchActive: false
+    });
+    expect(touchHistory.touchBank[1]).toMatchObject({
+      startPageX: 20,
+      touchActive: true
+    });
+    domEvent.pointerup(targetRef.current, { pointerType, pointerId: 2 });
+  });
+
+  test('a cancelled pointer keeps its last position', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const onResponderEnd = vi.fn();
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderEnd,
+        onStartShouldSetResponder: () => true
+      });
+      return <div ref={targetRef} />;
+    };
+    render(<Component />);
+    domEvent.pointerdown(targetRef.current, { pointerType: 'touch', x: 10 });
+    domEvent.pointermove(targetRef.current, { pointerType: 'touch', x: 20 });
+    domEvent.pointercancel(targetRef.current, { pointerType: 'touch' });
+    expect(onResponderEnd).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        nativeEvent: expect.objectContaining({ pageX: 20 })
+      })
+    );
+  });
+
+  test('a drag start terminates the responder', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const onResponderEnd = vi.fn();
+    const onResponderTerminate = vi.fn();
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderEnd,
+        onResponderTerminate,
+        onStartShouldSetResponder: () => true
+      });
+      return <div ref={targetRef} />;
+    };
+    render(<Component />);
+    domEvent.pointerdown(targetRef.current, { pointerType: 'mouse' });
+    targetRef.current?.dispatchEvent(new Event('dragstart', { bubbles: true }));
+    expect(onResponderEnd).toHaveBeenCalledOnce();
+    expect(onResponderTerminate).toHaveBeenCalledOnce();
+    expect(getResponderNode()).toBeNull();
+  });
+
+  test('a window blur forgets the active pointers', () => {
+    const targetRef = createRef<HTMLDivElement>();
+    const onResponderRelease = vi.fn();
+    const Component = () => {
+      useResponderEvents(targetRef, {
+        onResponderRelease,
+        onStartShouldSetResponder: () => true
+      });
+      return <div ref={targetRef} />;
+    };
+    render(<Component />);
+    const pointerType = 'touch';
+    // The first pointer is released outside the window
+    domEvent.pointerdown(targetRef.current, { pointerType, pointerId: 1 });
+    domEvent.blur(window);
+    domEvent.pointerdown(targetRef.current, { pointerType, pointerId: 2 });
+    domEvent.pointerup(targetRef.current, { pointerType, pointerId: 2 });
+    expect(onResponderRelease).toHaveBeenCalledOnce();
+  });
+
   describe('Negotiation', () => {
     let grandParentRef: DivRef;
     let parentRef: DivRef;
@@ -1815,9 +2230,9 @@ describe('useResponderEvents', () => {
         'parent: onMoveShouldSetResponderCapture',
         'parent: onMoveShouldSetResponder',
         'grandParent: onMoveShouldSetResponder',
+        'grandParent: onResponderGrant',
         'target: onResponderTerminationRequest',
         'target: onResponderTerminate',
-        'grandParent: onResponderGrant',
         'grandParent: onResponderMove',
         // Continues calling 'move' rather than entering into negotiation again
         'grandParent: onResponderMove'
@@ -2002,9 +2417,9 @@ describe('useResponderEvents', () => {
         'grandParent: onMoveShouldSetResponderCapture',
         'parent: onMoveShouldSetResponderCapture',
         'parent: onMoveShouldSetResponder',
+        'parent: onResponderGrant',
         'target: onResponderTerminationRequest',
         'target: onResponderTerminate',
-        'parent: onResponderGrant',
         'parent: onResponderMove'
       ]);
       eventLog = [];
@@ -2016,9 +2431,9 @@ describe('useResponderEvents', () => {
       expect(eventLog).toEqual([
         'grandParent: onMoveShouldSetResponderCapture',
         'grandParent: onMoveShouldSetResponder',
+        'grandParent: onResponderGrant',
         'parent: onResponderTerminationRequest',
         'parent: onResponderTerminate',
-        'grandParent: onResponderGrant',
         'grandParent: onResponderMove',
         'grandParent: onResponderMove'
       ]);
@@ -2036,9 +2451,8 @@ describe('useResponderEvents', () => {
 
     /**
      * If nothing is responder, then the negotiation should propagate directly to
-     * the deepest target in the second touch. Once there are no more pointers
-     * that started within the responder, it should be released (even if there are
-     * active pointers elsewhere on the screen)
+     * the deepest target in the second touch. As in React Native, the responder
+     * is released when no pointer is active, even one that started elsewhere.
      */
     test('negotiates with deepest target on second touch if nothing is responder', () => {
       const pointerType = 'touch';
@@ -2178,6 +2592,12 @@ describe('useResponderEvents', () => {
       eventLog = [];
       // remove touch that started within current responder
       domEvent.pointerup(targetRef.current, { pointerType, pointerId: 2 });
+      // responder is not released while a touch remains
+      expect(getResponderNode()).toBe(targetRef.current);
+      expect(eventLog).toEqual(['target: onResponderEnd']);
+      eventLog = [];
+      // remove the last touch
+      domEvent.pointerup(parentRef.current, { pointerType, pointerId: 1 });
       // responder is released
       expect(getResponderNode()).toBeNull();
       expect(eventLog).toEqual([
@@ -2454,6 +2874,9 @@ describe('useResponderEvents', () => {
           eventLog.push('parent: onMoveShouldSetResponder');
           return true;
         },
+        onResponderGrant() {
+          eventLog.push('parent: onResponderGrant');
+        },
         onResponderReject() {
           eventLog.push('parent: onResponderReject');
         }
@@ -2518,6 +2941,8 @@ describe('useResponderEvents', () => {
         'grandParent: onMoveShouldSetResponderCapture',
         'parent: onMoveShouldSetResponderCapture',
         'parent: onMoveShouldSetResponder',
+        // As in React Native, the view is granted before the request
+        'parent: onResponderGrant',
         'target: onResponderTerminationRequest',
         'parent: onResponderReject',
         'target: onResponderMove'
@@ -2531,6 +2956,8 @@ describe('useResponderEvents', () => {
         'grandParent: onStartShouldSetResponderCapture',
         'parent: onStartShouldSetResponderCapture',
         'parent: onStartShouldSetResponder',
+        // As in React Native, the view is granted before the request
+        'parent: onResponderGrant',
         'target: onResponderTerminationRequest',
         'parent: onResponderReject',
         'target: onResponderStart'
@@ -2646,6 +3073,7 @@ describe('useResponderEvents', () => {
         'grandParent: onScrollShouldSetResponderCapture',
         'parent: onScrollShouldSetResponderCapture',
         'parent: onScrollShouldSetResponder',
+        'parent: onResponderGrant',
         'target: onResponderTerminationRequest',
         'parent: onResponderReject'
       ]);
@@ -2662,13 +3090,13 @@ describe('useResponderEvents', () => {
         'grandParent: onScrollShouldSetResponderCapture',
         'parent: onScrollShouldSetResponderCapture',
         'parent: onScrollShouldSetResponder',
+        'parent: onResponderGrant',
         'target: onResponderTerminationRequest',
-        'target: onResponderTerminate',
-        'parent: onResponderGrant'
+        'target: onResponderTerminate'
       ]);
     });
 
-    test('event stopPropagation  ', () => {
+    test('stopPropagation does not stop the negotiation, as in React Native', () => {
       const pointerType = 'touch';
       const eventLog: string[] = [];
       const grandParentCallbacks = {
@@ -2721,9 +3149,11 @@ describe('useResponderEvents', () => {
       domEvent.pointerdown(targetRef.current, { pointerType });
       expect(eventLog).toEqual([
         'grandParent: onStartShouldSetResponderCapture',
-        'parent: onStartShouldSetResponderCapture'
+        'parent: onStartShouldSetResponderCapture',
+        'target: onStartShouldSetResponderCapture',
+        'target: onStartShouldSetResponder'
       ]);
-      expect(getResponderNode()).toBeNull();
+      expect(getResponderNode()).toBe(targetRef.current);
     });
   });
 });

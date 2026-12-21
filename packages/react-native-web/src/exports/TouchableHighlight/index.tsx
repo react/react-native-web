@@ -15,15 +15,20 @@ import {
   cloneElement,
   memo,
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState
 } from 'react';
+import type * as RN from 'react-native';
 
-import usePressEvents from '../../modules/usePressEvents';
-import type { PressEvent } from '../../modules/usePressEvents/PressResponder';
 import type { ColorValue, Nullable } from '../../types';
 import StyleSheet from '../StyleSheet';
-import type { Props as TouchableWithoutFeedbackProps } from '../TouchableWithoutFeedback';
+import {
+  type Props as TouchableWithoutFeedbackProps,
+  isFocusable
+} from '../TouchableWithoutFeedback';
+import usePressability, { type EventHandlers } from '../usePressability';
 import View, { type ViewProps } from '../View';
 
 type ViewStyle = ViewProps['style'];
@@ -87,12 +92,16 @@ function TouchableHighlight(props: Props): ReactNode {
     delayLongPress,
     disabled,
     focusable,
+    hitSlop,
+    onBlur,
+    onFocus,
     onHideUnderlay,
     onLongPress,
     onPress,
     onPressIn,
     onPressOut,
     onShowUnderlay,
+    pressRetentionOffset,
     rejectResponderTermination,
     style,
     testOnly_pressed,
@@ -129,44 +138,76 @@ function TouchableHighlight(props: Props): ReactNode {
     }
   }, [onHideUnderlay, props, testOnly_pressed]);
 
-  const pressConfig = useMemo(
+  // As in React Native, a press shows the underlay until `delayPressOut` ends,
+  // even if it was released before `onPressIn`
+  const hideTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hideTimeoutRef.current != null) {
+        clearTimeout(hideTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const isDisabled = disabled ?? rest.accessibilityState?.disabled;
+
+  const config = useMemo(
     () => ({
       cancelable: !rejectResponderTermination,
-      disabled,
+      disabled: isDisabled,
       delayLongPress,
-      delayPressStart: delayPressIn,
-      delayPressEnd: delayPressOut,
+      delayPressIn,
+      delayPressOut,
+      hitSlop,
+      minPressDuration: 0,
+      onBlur,
+      onFocus,
       onLongPress,
-      onPress,
-      onPressStart(event: PressEvent) {
+      onPress(event: RN.GestureResponderEvent) {
+        if (hideTimeoutRef.current != null) {
+          clearTimeout(hideTimeoutRef.current);
+        }
         showUnderlay();
-        if (onPressIn != null) {
-          onPressIn(event);
-        }
+        hideTimeoutRef.current = setTimeout(hideUnderlay, delayPressOut ?? 0);
+        onPress?.(event);
       },
-      onPressEnd(event: PressEvent) {
-        hideUnderlay();
-        if (onPressOut != null) {
-          onPressOut(event);
+      onPressIn(event: RN.GestureResponderEvent) {
+        if (hideTimeoutRef.current != null) {
+          clearTimeout(hideTimeoutRef.current);
+          hideTimeoutRef.current = null;
         }
-      }
+        showUnderlay();
+        onPressIn?.(event);
+      },
+      onPressOut(event: RN.GestureResponderEvent) {
+        if (hideTimeoutRef.current == null) {
+          hideUnderlay();
+        }
+        onPressOut?.(event);
+      },
+      pressRectOffset: pressRetentionOffset
     }),
     [
       delayLongPress,
       delayPressIn,
       delayPressOut,
-      disabled,
+      hitSlop,
+      isDisabled,
+      onBlur,
+      onFocus,
       onLongPress,
       onPress,
       onPressIn,
       onPressOut,
+      pressRetentionOffset,
       rejectResponderTermination,
       showUnderlay,
       hideUnderlay
     ]
   );
 
-  const pressEventHandlers = usePressEvents(pressConfig);
+  const eventHandlers = usePressability(config) as EventHandlers;
 
   const child = Children.only(children) as ReactElement<{
     style?: ViewStyle;
@@ -175,15 +216,15 @@ function TouchableHighlight(props: Props): ReactNode {
   return (
     <View
       {...rest}
-      {...pressEventHandlers}
+      {...(eventHandlers as unknown as ViewProps)}
       aria-disabled={disabled ?? rest['aria-disabled']}
       disabled={disabled}
-      focusable={!disabled && focusable !== false}
-      pointerEvents={disabled ? 'box-none' : undefined}
+      focusable={isFocusable({ disabled, focusable, onPress })}
+      pointerEvents={isDisabled ? 'box-none' : undefined}
       style={[
         styles.root,
         style,
-        !disabled && styles.actionable,
+        !isDisabled && styles.actionable,
         extraStyles?.underlay
       ]}
       unstable_type={type}

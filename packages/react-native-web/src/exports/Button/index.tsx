@@ -7,8 +7,8 @@
  */
 
 import type { ComponentRef, ReactNode, Ref } from 'react';
+import type * as RN from 'react-native';
 
-import type { PressResponderConfig } from '../../modules/usePressEvents/PressResponder';
 import StyleSheet from '../StyleSheet';
 import Text from '../Text';
 import TouchableOpacity from '../TouchableOpacity';
@@ -17,7 +17,7 @@ type ButtonProps = {
   accessibilityLabel?: string;
   color?: string;
   disabled?: boolean;
-  onPress?: PressResponderConfig['onPress'];
+  onPress?: RN.ButtonProps['onPress'];
   ref?: Ref<ComponentRef<typeof TouchableOpacity>>;
   testID?: string;
   title: string;
