@@ -3,6 +3,9 @@
  *
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
+ *
+ * Copied from React Native at a5d3ba5455b:
+ * packages/react-native/src/private/renderer/events/ReactNativeResponder.js
  */
 
 import {
@@ -10,7 +13,6 @@ import {
   type NativeTouchEvent,
   ResponderEvent
 } from './createResponderEvent';
-import type { ResponderConfig } from './ResponderSystem';
 import ResponderTouchHistoryStore, {
   type TopLevelType,
   isEndish,
@@ -62,8 +64,15 @@ type ShouldSetEventName =
   | 'selectionChangeShouldSetResponder'
   | 'scrollShouldSetResponder';
 
-// On the web, direct events are named by their prop
-type DirectEventName = Extract<keyof ResponderConfig, `onResponder${string}`>;
+type DirectEventName =
+  | 'responderStart'
+  | 'responderMove'
+  | 'responderEnd'
+  | 'responderRelease'
+  | 'responderTerminationRequest'
+  | 'responderGrant'
+  | 'responderReject'
+  | 'responderTerminate';
 
 /**
  * Determine the negotiation event name for a given topLevelType.
@@ -80,7 +89,10 @@ function getShouldSetEventName(topLevelType: TopLevelType): ShouldSetEventName {
   }
 }
 
-const responderEventTypes: Record<ShouldSetEventName, DispatchConfig> = {
+const responderEventTypes: Record<
+  ShouldSetEventName | DirectEventName,
+  DispatchConfig
+> = {
   /**
    * On a `touchStart`/`mouseDown`, is it desired that this element become the
    * responder?
@@ -127,7 +139,21 @@ const responderEventTypes: Record<ShouldSetEventName, DispatchConfig> = {
       bubbled: 'onMoveShouldSetResponder',
       captured: 'onMoveShouldSetResponderCapture'
     }
-  }
+  },
+
+  /**
+   * Direct responder events dispatched directly to responder. Do not bubble.
+   */
+  responderStart: { registrationName: 'onResponderStart' },
+  responderMove: { registrationName: 'onResponderMove' },
+  responderEnd: { registrationName: 'onResponderEnd' },
+  responderRelease: { registrationName: 'onResponderRelease' },
+  responderTerminationRequest: {
+    registrationName: 'onResponderTerminationRequest'
+  },
+  responderGrant: { registrationName: 'onResponderGrant' },
+  responderReject: { registrationName: 'onResponderReject' },
+  responderTerminate: { registrationName: 'onResponderTerminate' }
 };
 
 /**
@@ -229,21 +255,25 @@ export function rethrowCaughtError(): void {
  */
 function dispatchResponderEvent(
   node: ResponderNode,
-  registrationName: DirectEventName,
+  eventName: DirectEventName,
   nativeEvent: NativeTouchEvent,
   eventTarget: EventTarget | null
 ): unknown {
+  const dispatchConfig = responderEventTypes[eventName];
+  const { registrationName } = dispatchConfig;
+  if (registrationName == null) {
+    return undefined;
+  }
   const handler = getHandler(node, registrationName);
   if (handler == null) {
     return undefined;
   }
 
-  // The event type is the prop name without "on", e.g. 'responderGrant'
   const event = new ResponderEvent(
-    registrationName.charAt(2).toLowerCase() + registrationName.slice(3),
+    eventName,
     { bubbles: false, cancelable: true },
     nativeEvent,
-    { registrationName },
+    dispatchConfig,
     ResponderTouchHistoryStore.touchHistory
   );
 
@@ -465,7 +495,7 @@ export function processResponderEvent(
       // A new view wants to become responder.
       dispatchResponderEvent(
         wantsResponderNode,
-        'onResponderGrant',
+        'responderGrant',
         nativeEvent,
         target
       );
@@ -476,7 +506,7 @@ export function processResponderEvent(
         // onResponderTerminationRequest returning false means refuse.
         const terminationResult = dispatchResponderEvent(
           currentResponder,
-          'onResponderTerminationRequest',
+          'responderTerminationRequest',
           nativeEvent,
           target
         );
@@ -485,7 +515,7 @@ export function processResponderEvent(
         if (shouldSwitch) {
           dispatchResponderEvent(
             currentResponder,
-            'onResponderTerminate',
+            'responderTerminate',
             nativeEvent,
             target
           );
@@ -493,7 +523,7 @@ export function processResponderEvent(
         } else {
           dispatchResponderEvent(
             wantsResponderNode,
-            'onResponderReject',
+            'responderReject',
             nativeEvent,
             target
           );
@@ -510,21 +540,21 @@ export function processResponderEvent(
     if (isStartish(topLevelType)) {
       dispatchResponderEvent(
         activeResponder,
-        'onResponderStart',
+        'responderStart',
         nativeEvent,
         target
       );
     } else if (isMoveish(topLevelType)) {
       dispatchResponderEvent(
         activeResponder,
-        'onResponderMove',
+        'responderMove',
         nativeEvent,
         target
       );
     } else if (isEndish(topLevelType)) {
       dispatchResponderEvent(
         activeResponder,
-        'onResponderEnd',
+        'responderEnd',
         nativeEvent,
         target
       );
@@ -532,7 +562,7 @@ export function processResponderEvent(
       if (topLevelType === 'topTouchCancel') {
         dispatchResponderEvent(
           activeResponder,
-          'onResponderTerminate',
+          'responderTerminate',
           nativeEvent,
           target
         );
@@ -540,7 +570,7 @@ export function processResponderEvent(
       } else if (noResponderTouches(nativeEvent)) {
         dispatchResponderEvent(
           activeResponder,
-          'onResponderRelease',
+          'responderRelease',
           nativeEvent,
           target
         );
@@ -569,7 +599,7 @@ export function terminateResponder(
     isRequest &&
     dispatchResponderEvent(
       currentResponder,
-      'onResponderTerminationRequest',
+      'responderTerminationRequest',
       nativeEvent,
       eventTarget
     ) === false
@@ -578,7 +608,7 @@ export function terminateResponder(
   }
   dispatchResponderEvent(
     currentResponder,
-    'onResponderTerminate',
+    'responderTerminate',
     nativeEvent,
     eventTarget
   );
