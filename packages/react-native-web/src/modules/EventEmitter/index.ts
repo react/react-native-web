@@ -81,6 +81,22 @@ export default class EventEmitter<
     }
   }
 
+  // TODO(0.23): remove, with Dimensions.removeEventListener
+  removeListener<K extends keyof Events>(
+    eventType: K,
+    listener: (...args: Events[K]) => unknown
+  ): void {
+    const listeners = this.registry.get(eventType);
+
+    if (listeners != null) {
+      for (const entry of listeners) {
+        if (entry.listener === listener) {
+          listeners.delete(entry);
+        }
+      }
+    }
+  }
+
   listenerCount(eventType: keyof Events) {
     return this.registry.get(eventType)?.size ?? 0;
   }

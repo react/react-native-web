@@ -12,6 +12,7 @@ import invariant from 'invariant';
 import type * as RN from 'react-native';
 
 import canUseDOM from '../../modules/canUseDom';
+import EventEmitter from '../../modules/EventEmitter';
 import type { Nullable } from '../../types';
 
 type DimensionsValue = {
@@ -37,10 +38,8 @@ let dimensions: DimensionsValue = {
     width: 0
   }
 };
-const listeners: Record<
-  string,
-  Array<(dimensions: DimensionsValue) => void>
-> = {};
+
+const emitter = new EventEmitter<{ change: [DimensionsValue] }>();
 
 let shouldInit = canUseDOM;
 
@@ -92,9 +91,7 @@ function update() {
 
 function handleResize() {
   update();
-  if (Array.isArray(listeners['change'])) {
-    listeners['change'].forEach((handler) => handler(dimensions));
-  }
+  emitter.emit('change', dimensions);
 }
 
 export default class Dimensions {
@@ -124,25 +121,16 @@ export default class Dimensions {
     type: DimensionEventListenerType,
     handler: (dimensions: DimensionsValue) => void
   ): RN.EventSubscription {
-    listeners[type] = listeners[type] || [];
-    listeners[type].push(handler);
-
-    return {
-      remove: () => {
-        this.removeEventListener(type, handler);
-      }
-    };
+    const { remove } = emitter.addListener(type, handler, null);
+    return { remove };
   }
 
+  // TODO(0.23): remove
   static removeEventListener(
     type: DimensionEventListenerType,
     handler: (dimensions: DimensionsValue) => void
   ): void {
-    if (Array.isArray(listeners[type])) {
-      listeners[type] = listeners[type].filter(
-        (_handler) => _handler !== handler
-      );
-    }
+    emitter.removeListener(type, handler);
   }
 }
 

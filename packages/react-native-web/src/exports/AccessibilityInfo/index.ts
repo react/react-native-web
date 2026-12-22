@@ -10,6 +10,7 @@
 import type * as RN from 'react-native';
 
 import canUseDOM from '../../modules/canUseDom';
+import EventEmitter from '../../modules/EventEmitter';
 
 type ChangeHandler = (enabled: boolean) => void;
 
@@ -25,13 +26,11 @@ const createMedia = (query: string, fallback: boolean) => {
     };
   }
 
-  // Wrap each handler in an object so the same function can be registered twice
-  const handlers: Set<{ handler: ChangeHandler }> = new Set();
+  const emitter = new EventEmitter<{ change: [boolean] }>();
   const media = window.matchMedia(query);
 
   const listener = (event: MediaQueryListEvent) => {
-    // Copy so mutations during emit do not change this invocation
-    [...handlers].forEach(({ handler }) => handler(event.matches));
+    emitter.emit('change', event.matches);
   };
 
   return {
@@ -39,17 +38,17 @@ const createMedia = (query: string, fallback: boolean) => {
       return media.matches;
     },
     addChangeHandler(handler: ChangeHandler): RN.EventSubscription {
-      const entry = { handler };
-
-      if (handlers.size === 0) {
+      if (emitter.listenerCount('change') === 0) {
         media.addEventListener('change', listener);
       }
 
-      handlers.add(entry);
+      const subscription = emitter.addListener('change', handler, null);
 
       return {
         remove() {
-          if (handlers.delete(entry) && handlers.size === 0) {
+          subscription.remove();
+
+          if (emitter.listenerCount('change') === 0) {
             media.removeEventListener('change', listener);
           }
         }

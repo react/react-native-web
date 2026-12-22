@@ -11,10 +11,7 @@
 import type * as RN from 'react-native';
 
 import canUseDOM from '../../modules/canUseDom';
-
-type AppearanceListener = (
-  preferences: RN.Appearance.AppearancePreferences
-) => void;
+import EventEmitter from '../../modules/EventEmitter';
 
 const prefersDarkQuery: MediaQueryList | null =
   canUseDOM && typeof window.matchMedia === 'function'
@@ -22,22 +19,16 @@ const prefersDarkQuery: MediaQueryList | null =
     : null;
 
 let colorSchemeOverride: RN.ColorSchemeName | null = null;
-const listeners = new Set<AppearanceListener>();
+const emitter = new EventEmitter<{ change: [] }>();
 
 function getColorScheme(): RN.ColorSchemeName {
   return colorSchemeOverride ?? (prefersDarkQuery?.matches ? 'dark' : 'light');
 }
 
-function notifyListeners() {
-  for (const listener of Array.from(listeners)) {
-    listener({ colorScheme: getColorScheme() });
-  }
-}
-
 // Notify listeners when the system theme changes, unless an override is set
 prefersDarkQuery?.addEventListener('change', () => {
   if (colorSchemeOverride == null) {
-    notifyListeners();
+    emitter.emit('change');
   }
 });
 
@@ -57,19 +48,19 @@ const Appearance = {
       }
 
       if (getColorScheme() !== prevColorScheme) {
-        notifyListeners();
+        emitter.emit('change');
       }
     }
   },
 
   addChangeListener(listener) {
-    listeners.add(listener);
+    const { remove } = emitter.addListener(
+      'change',
+      () => listener({ colorScheme: getColorScheme() }),
+      null
+    );
 
-    return {
-      remove() {
-        listeners.delete(listener);
-      }
-    };
+    return { remove };
   }
 } satisfies typeof RN.Appearance;
 
