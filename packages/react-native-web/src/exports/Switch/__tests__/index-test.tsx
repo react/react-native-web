@@ -114,6 +114,34 @@ describe('components/Switch', () => {
     });
   });
 
+  describe('size', () => {
+    test('is twice as wide as tall by default', () => {
+      const { container } = render(<Switch />);
+      const { height, width } = getComputedStyle(
+        container.firstChild as HTMLElement
+      );
+      expect({ height, width }).toEqual({ height: '20px', width: '40px' });
+    });
+
+    test.for([
+      { style: { width: 60 }, width: '60px' },
+      { style: { width: '100px' }, width: '100px' },
+      { style: { height: 30, width: '100px' }, width: '100px' }
+    ] as const)('applies the width of $style', ({ style, width }) => {
+      const { container } = render(<Switch style={style} />);
+      const root = container.firstChild as HTMLElement;
+      expect(getComputedStyle(root).width).toBe(width);
+    });
+
+    test('keeps a minimum width of twice the height', () => {
+      const { container } = render(
+        <Switch style={{ height: 30, width: 10 }} />
+      );
+      const root = container.firstChild as HTMLElement;
+      expect(getComputedStyle(root).minWidth).toBe('60px');
+    });
+  });
+
   describe('value', () => {
     test('when "false" an unchecked checkbox is rendered', () => {
       const { container } = render(<Switch value={false} />);

@@ -78,8 +78,6 @@ const Switch = (props: SwitchProps): ReactNode => {
   const { height: styleHeight, width: styleWidth } = StyleSheet.flatten(style);
   const height = styleHeight || '20px';
   const minWidth = multiplyStyleLengthValue(height, 2);
-  const width =
-    (styleWidth as number) > (minWidth as number) ? styleWidth : minWidth;
   const trackBorderRadius = multiplyStyleLengthValue(height, 0.5);
 
   const customTrackColor = value ? trackColor?.true : trackColor?.false;
@@ -95,9 +93,10 @@ const Switch = (props: SwitchProps): ReactNode => {
 
   const rootStyle = [
     styles.root,
+    { minWidth },
     style,
     disabled && styles.cursorDefault,
-    { height, width }
+    { height, width: styleWidth ?? minWidth }
   ];
 
   const disabledTrackColor = customTrackColor ?? defaultDisabledTrackColor;
