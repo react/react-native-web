@@ -13,7 +13,7 @@ class Share {
   static share(
     content: RN.ShareContent,
     options: RN.ShareOptions = {}
-  ): Promise<void> {
+  ): Promise<RN.ShareAction> {
     invariant(
       typeof content === 'object' && content != null,
       'Content to share must be a valid object'
@@ -32,11 +32,22 @@ class Share {
     );
 
     if (window.navigator.share !== undefined) {
-      return window.navigator.share({
-        title: content.title,
-        text: content.message,
-        url: content.url
-      });
+      return window.navigator
+        .share({
+          title: content.title,
+          text: content.message,
+          url: content.url
+        })
+        .then(
+          () => ({ action: Share.sharedAction }),
+          (error) => {
+            // The user closed the share dialog
+            if (error?.name === 'AbortError') {
+              return { action: Share.dismissedAction };
+            }
+            throw error;
+          }
+        );
     } else {
       return Promise.reject(
         new Error('Share is not supported in this browser')
@@ -47,15 +58,14 @@ class Share {
   /**
    * The content was successfully shared.
    */
-  static get sharedAction(): string {
+  static get sharedAction(): 'sharedAction' {
     return 'sharedAction';
   }
 
   /**
    * The dialog has been dismissed.
-   * @platform ios
    */
-  static get dismissedAction(): string {
+  static get dismissedAction(): 'dismissedAction' {
     return 'dismissedAction';
   }
 }

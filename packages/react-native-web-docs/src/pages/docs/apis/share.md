@@ -25,18 +25,18 @@ import { Share } from 'react-native';
 
 ### Static methods
 
-{% call macro.prop('share', '(content: { title?: string; message?: string; url?: string }, options?: object) => Promise<void>') %}
+{% call macro.prop('share', '(content: { title?: string; message?: string; url?: string }, options?: object) => Promise<{ action: string }>') %}
 Opens the share dialog. At least one of `message` and `url` is required. `message` is shared as the `text` of the Web Share API.
 
-The `Promise` resolves to `undefined` when the user shares the content. It rejects when the user dismisses the dialog, or when the browser has no Web Share API.
+The `Promise` resolves to an object whose `action` is `Share.sharedAction` when the user shares the content, and `Share.dismissedAction` when the user dismisses the dialog. It rejects when sharing fails, or when the browser has no Web Share API.
 {% endcall %}
 
 ### Static properties
 
 {% call macro.prop('sharedAction', '"sharedAction"') %}
-For compatibility with React Native.
+The content was shared.
 {% endcall %}
 
 {% call macro.prop('dismissedAction', '"dismissedAction"') %}
-For compatibility with React Native.
+The dialog was dismissed.
 {% endcall %}
