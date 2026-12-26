@@ -57,7 +57,7 @@ const ModalContent = (props: ModalContentProps): ReactNode => {
   return (
     <View
       {...rest}
-      aria-modal={true}
+      aria-modal={active ? true : undefined}
       role={active ? 'dialog' : undefined}
       style={style}
     >

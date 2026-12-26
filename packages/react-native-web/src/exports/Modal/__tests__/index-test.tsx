@@ -270,6 +270,28 @@ describe('components/Modal', () => {
     expect(dialogElement?.getAttribute('aria-modal')).toBe('true');
   });
 
+  test('removes aria-modal along with the role when another modal is on top', () => {
+    const { rerender } = render(
+      <Modal testID="outer" visible={true}>
+        <Modal testID="inner" visible={true} />
+      </Modal>
+    );
+    const outer = document.querySelector('[data-testid="outer"]');
+    const inner = document.querySelector('[data-testid="inner"]');
+    expect(inner?.getAttribute('role')).toBe('dialog');
+    expect(inner?.getAttribute('aria-modal')).toBe('true');
+    expect(outer?.hasAttribute('role')).toBe(false);
+    expect(outer?.hasAttribute('aria-modal')).toBe(false);
+
+    rerender(
+      <Modal testID="outer" visible={true}>
+        <Modal testID="inner" visible={false} />
+      </Modal>
+    );
+    expect(outer?.getAttribute('role')).toBe('dialog');
+    expect(outer?.getAttribute('aria-modal')).toBe('true');
+  });
+
   test('focus is trapped by default', () => {
     render(
       <>
