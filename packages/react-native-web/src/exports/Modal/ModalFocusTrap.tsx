@@ -84,11 +84,13 @@ function focusLastDescendant(element: Node): boolean {
 export type ModalFocusTrapProps = {
   active?: boolean;
   children?: ReactNode;
+  isShownLast: () => boolean;
 };
 
 const ModalFocusTrap = ({
   active,
-  children
+  children,
+  isShownLast
 }: ModalFocusTrapProps): ReactNode => {
   const trapElementRef = useRef<HostNode>(null);
   const focusRef = useRef<{
@@ -159,13 +161,17 @@ const ModalFocusTrap = ({
       trapFocus(true);
 
       const onFocus = () => {
-        trapFocus(false);
+        // Focus can move to a modal shown over this one before this trap is
+        // deactivated
+        if (isShownLast()) {
+          trapFocus(false);
+        }
       };
 
       document.addEventListener('focus', onFocus, true);
       return () => document.removeEventListener('focus', onFocus, true);
     }
-  }, [active]);
+  }, [active, isShownLast]);
 
   // To be fully compliant with WCAG we need to refocus element that triggered opening modal
   // after closing it

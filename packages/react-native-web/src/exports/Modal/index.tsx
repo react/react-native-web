@@ -14,6 +14,7 @@ import {
   type Ref,
   useCallback,
   useEffect,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useState
@@ -50,7 +51,7 @@ let uniqueShowIdentifier = 0;
 // The modal shown last is the active one
 const shownModals: Map<(active: boolean) => void, number> = new Map();
 
-function notifyActiveModalListeners() {
+function getActiveListener() {
   let activeListener: ((active: boolean) => void) | null = null;
   let activeShowId = -1;
 
@@ -60,6 +61,12 @@ function notifyActiveModalListeners() {
       activeShowId = showId;
     }
   });
+
+  return activeListener;
+}
+
+function notifyActiveModalListeners() {
+  const activeListener = getActiveListener();
 
   shownModals.forEach((showId, listener) => {
     listener(listener === activeListener);
@@ -110,6 +117,19 @@ const Modal = (props: ModalProps): ReactNode => {
     onDismiss?.();
   }, [onDismiss, visible]);
 
+  // Runs before autoFocus and layout effects can move focus into this modal, so
+  // the modal below, still active until the next render, doesn't take it back
+  useInsertionEffect(() => {
+    if (visible) {
+      shownModals.set(setIsActive, showId);
+    }
+  }, [showId, visible]);
+
+  const isShownLast = useCallback(
+    () => getActiveListener() === setIsActive,
+    []
+  );
+
   // Active when shown, not when the animation ends, so the modal below stops
   // trapping focus and handling Escape
   useLayoutEffect(() => {
@@ -130,7 +150,7 @@ const Modal = (props: ModalProps): ReactNode => {
         onShow={onShow}
         visible={visible}
       >
-        <ModalFocusTrap active={isActive}>
+        <ModalFocusTrap active={isActive} isShownLast={isShownLast}>
           <ModalContent
             {...rest}
             active={isActive}

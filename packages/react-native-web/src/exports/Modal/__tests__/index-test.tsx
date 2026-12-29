@@ -489,6 +489,33 @@ describe('components/Modal', () => {
     expect(document.activeElement).toBe(getByTestId('b'));
   });
 
+  test.each([
+    ['opened over another modal', true, 'none'],
+    ['shown as another modal closes', false, 'none'],
+    ['shown as another modal fades out', false, 'fade']
+  ] as const)(
+    'focus stays on autoFocus content of a modal %s',
+    (_, firstVisible, animationType) => {
+      const modals = (a: boolean, b: boolean) => (
+        <>
+          <Modal animationType={animationType} visible={a}>
+            <a data-testid="a" href="#" />
+          </Modal>
+          <Modal animationType={animationType} visible={b}>
+            <a href="#" />
+            <input autoFocus data-testid="b" />
+          </Modal>
+        </>
+      );
+
+      const { getByTestId, rerender } = render(modals(true, false));
+      expect(document.activeElement).toBe(getByTestId('a'));
+
+      rerender(modals(firstVisible, true));
+      expect(document.activeElement).toBe(getByTestId('b'));
+    }
+  );
+
   test('a modal is active before its animation ends', () => {
     const { getByTestId } = render(
       <Modal animationType="fade" visible={true}>
