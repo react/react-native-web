@@ -89,6 +89,8 @@ describe('apis/UIManager', () => {
         offsetParent: scrollView,
         offsetLeft: 5,
         offsetTop: 6,
+        clientLeft: 0,
+        clientTop: 0,
         offsetWidth: 100,
         offsetHeight: 1000
       });
@@ -122,6 +124,17 @@ describe('apis/UIManager', () => {
       UIManager.measureLayout(node, scrollView, () => {}, onSuccess);
       vi.runAllTimers();
       expect(onSuccess).toHaveBeenCalledWith(9, 608, 50, 40);
+    });
+
+    test('does not read the ancestors of the relative node', () => {
+      const { scrollView, content, node } = createScrollView();
+      const getOffsetParent = vi.fn(() => scrollView);
+      Object.defineProperty(content, 'offsetParent', { get: getOffsetParent });
+      const onSuccess = vi.fn();
+      UIManager.measureLayout(node, content, () => {}, onSuccess);
+      vi.runAllTimers();
+      expect(onSuccess).toHaveBeenCalledWith(3, 600, 50, 40);
+      expect(getOffsetParent).not.toHaveBeenCalled();
     });
   });
 

@@ -47,10 +47,10 @@ const getRect = (node: HTMLElement): Rect => {
   return { width, height, top, left, offsetTop, offsetLeft };
 };
 
-const measureLayout = (
+const whenConnected = (
   node: HTMLElement,
   relativeToNativeNode: Nullable<HTMLElement>,
-  callback: RN.MeasureOnSuccessCallback
+  callback: (relativeNode: HTMLElement) => void
 ): void => {
   const relativeNode: Nullable<HTMLElement> =
     relativeToNativeNode ||
@@ -61,15 +61,7 @@ const measureLayout = (
   if (node != null && relativeNode) {
     setTimeout(() => {
       if (node.isConnected && relativeNode.isConnected) {
-        const rect = getRect(node);
-        const relativeRect = getRect(relativeNode);
-
-        // Like React Native, ignore scroll offsets: a node in a ScrollView is
-        // measured relative to the scroll content
-        const x = rect.offsetLeft - relativeRect.offsetLeft;
-        const y = rect.offsetTop - relativeRect.offsetTop;
-
-        callback(x, y, rect.width, rect.height, rect.left, rect.top);
+        callback(relativeNode);
       }
     }, 0);
   }
@@ -102,7 +94,17 @@ const UIManager = {
   },
 
   measure(node: HTMLElement, callback: RN.MeasureOnSuccessCallback): void {
-    measureLayout(node, null, callback);
+    whenConnected(node, null, (relativeNode) => {
+      const rect = getRect(node);
+      const relativeRect = getRect(relativeNode);
+
+      // Like React Native, ignore scroll offsets: a node in a ScrollView is
+      // measured relative to the scroll content
+      const x = rect.offsetLeft - relativeRect.offsetLeft;
+      const y = rect.offsetTop - relativeRect.offsetTop;
+
+      callback(x, y, rect.width, rect.height, rect.left, rect.top);
+    });
   },
 
   measureInWindow(
@@ -130,9 +132,29 @@ const UIManager = {
     onFail: (error: unknown) => void,
     onSuccess: RN.MeasureLayoutOnSuccessCallback
   ): void {
-    measureLayout(node, relativeToNativeNode, (x, y, width, height) =>
-      onSuccess(x, y, width, height)
-    );
+    whenConnected(node, relativeToNativeNode, (relativeNode) => {
+      // The offsets are already relative to the offsetParent, so the ancestors
+      // of both nodes only need to be read for another relative node
+      if (node.offsetParent === relativeNode) {
+        onSuccess(
+          node.offsetLeft + relativeNode.clientLeft,
+          node.offsetTop + relativeNode.clientTop,
+          node.offsetWidth,
+          node.offsetHeight
+        );
+        return;
+      }
+
+      const rect = getRect(node);
+      const relativeRect = getRect(relativeNode);
+
+      onSuccess(
+        rect.offsetLeft - relativeRect.offsetLeft,
+        rect.offsetTop - relativeRect.offsetTop,
+        rect.width,
+        rect.height
+      );
+    });
   },
 
   updateView(
