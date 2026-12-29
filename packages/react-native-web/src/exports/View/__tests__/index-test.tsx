@@ -18,14 +18,24 @@ import type { HostNode } from '../../../types';
 const resizeObserver = vi.hoisted(() => {
   const observe = vi.fn<(node: Element) => void>();
   const unobserve = vi.fn<(node: Element) => void>();
+  const callbacks: Array<ResizeObserverCallback> = [];
 
   window.ResizeObserver = class {
+    constructor(callback: ResizeObserverCallback) {
+      callbacks.push(callback);
+    }
     observe = observe;
     unobserve = unobserve;
     disconnect() {}
   };
 
-  return { observe, unobserve };
+  const notify = (target: Element) => {
+    callbacks.forEach((callback) => {
+      callback([{ target } as ResizeObserverEntry], {} as ResizeObserver);
+    });
+  };
+
+  return { notify, observe, unobserve };
 });
 
 describe('components/View', () => {
@@ -288,6 +298,43 @@ describe('components/View', () => {
       expect(newNode?.__reactLayoutHandler).toBe(onLayout);
       expect(resizeObserver.unobserve).toHaveBeenCalledWith(node);
       expect(resizeObserver.observe).toHaveBeenCalledWith(newNode);
+    });
+
+    test('is called with the layout relative to the parent', () => {
+      const onLayout = vi.fn();
+      const { container } = render(
+        <View>
+          <View onLayout={onLayout} />
+        </View>
+      );
+      const parent = container.firstChild as HTMLElement;
+      const node = parent.firstChild as HTMLElement;
+      const getGrandparent = vi.fn(() => container);
+
+      Object.defineProperties(parent, {
+        clientLeft: { value: 1 },
+        clientTop: { value: 2 },
+        offsetParent: { get: getGrandparent }
+      });
+      Object.defineProperties(node, {
+        offsetHeight: { value: 40 },
+        offsetLeft: { value: 3 },
+        offsetParent: { value: parent },
+        offsetTop: { value: 4 },
+        offsetWidth: { value: 50 }
+      });
+
+      resizeObserver.notify(node);
+      vi.runAllTimers();
+
+      expect(onLayout).toHaveBeenCalledOnce();
+      expect(onLayout.mock.calls[0]?.[0].nativeEvent.layout).toEqual({
+        x: 4,
+        y: 6,
+        width: 50,
+        height: 40
+      });
+      expect(getGrandparent).not.toHaveBeenCalled();
     });
 
     test('stops observing when removed or unmounted', () => {

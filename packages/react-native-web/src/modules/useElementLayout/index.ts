@@ -29,7 +29,7 @@ function resizeObserverCallback(entries: Array<ResizeObserverEntry>) {
 
     // We still need to measure the view because browsers don't yet provide
     // border-box dimensions in the entry
-    UIManager.measure(node, (x, y, width, height) => {
+    const onSuccess = (x: number, y: number, width: number, height: number) => {
       const event: LayoutEvent = {
         nativeEvent: { layout: { x, y, width, height } },
         timeStamp: Date.now()
@@ -39,7 +39,10 @@ function resizeObserverCallback(entries: Array<ResizeObserverEntry>) {
         get: () => entry.target
       });
       onLayout(event);
-    });
+    };
+
+    // Unlike 'measure', this doesn't look up the position in the window
+    UIManager.measureLayout(node, null, () => {}, onSuccess);
   }
 }
 
