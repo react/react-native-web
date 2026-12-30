@@ -8,7 +8,10 @@ catalog:
   react: ^19.3.1
   react-dom: ^19.3.1
   react-native: 0.89.1
-  styleq: ^0.2.1
+  styleq: ^0.3.1
+
+minimumReleaseAgeExclude:
+  - styleq@0.3.1
 
 packages:
   - 'packages/*'
