@@ -297,6 +297,7 @@ export type TransformStyles = {
   transform?:
     | string
     | Array<
+        | { readonly matrix: ReadonlyArray<number> }
         | { readonly perspective: number | string }
         | { readonly rotate: string }
         | { readonly rotateX: string }
@@ -309,6 +310,11 @@ export type TransformStyles = {
         | { readonly scale3d: string }
         | { readonly skewX: string }
         | { readonly skewY: string }
+        | {
+            readonly translate:
+              | readonly [number | string, number | string]
+              | readonly [number | string, number | string, number | string];
+          }
         | { readonly translateX: number | string }
         | { readonly translateY: number | string }
         | { readonly translateZ: number | string }

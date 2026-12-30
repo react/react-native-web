@@ -61,7 +61,7 @@ type BoxShadow = {
 };
 
 type TransformStyle = Readonly<
-  Record<string, number | string | ReadonlyArray<number>>
+  Record<string, number | string | ReadonlyArray<number | string>>
 >;
 
 export const createBoxShadowValue = (
@@ -240,7 +240,10 @@ const mapFilter = (filter: FilterFunction): string => {
 
 // { scale: 2 } => 'scale(2)'
 // { translateX: 20 } => 'translateX(20px)'
+// { translate: [10, '50%'] } => 'translate(10px,50%)'
+// { translate: [10, 20, 30] } => 'translate3d(10px,20px,30px)'
 // { matrix: [1,2,3,4,5,6] } => 'matrix(1,2,3,4,5,6)'
+// { matrix: [/* 16 numbers */] } => 'matrix3d(/* 16 numbers */)'
 const mapTransform = (transform: TransformStyle): string => {
   const type = Object.keys(transform)[0];
   if (type == null) {
@@ -248,7 +251,11 @@ const mapTransform = (transform: TransformStyle): string => {
   }
   const value = transform[type];
   if ((type === 'matrix' || type === 'matrix3d') && typeof value === 'object') {
-    return `${type}(${value.join(',')})`;
+    const name = value.length === 16 ? 'matrix3d' : type;
+    return `${name}(${value.join(',')})`;
+  } else if (type === 'translate' && Array.isArray(value)) {
+    const name = value.length === 3 ? 'translate3d' : type;
+    return `${name}(${value.map(normalizeValue).join(',')})`;
   } else {
     const normalizedValue = normalizeValueWithProperty(value, type);
     return `${type}(${normalizedValue})`;

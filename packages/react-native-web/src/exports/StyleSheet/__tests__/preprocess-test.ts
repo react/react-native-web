@@ -367,6 +367,32 @@ describe('StyleSheet/preprocess', () => {
         });
       });
 
+      test('matrix with 16 numbers', () => {
+        const style = {
+          transform: [
+            { rotate: '20deg' },
+            { matrix: [2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 1, 0, 30, 40, 0, 1] }
+          ]
+        };
+        expect(preprocess(style)).toEqual({
+          transform: 'rotate(20deg) matrix3d(2,0,0,0,0,3,0,0,0,0,1,0,30,40,0,1)'
+        });
+      });
+
+      test('translate array', () => {
+        const style = {
+          transform: [
+            { translate: [10, 20] },
+            { translate: ['50%', 20] },
+            { translate: [10, '50%', 30] }
+          ]
+        };
+        expect(preprocess(style)).toEqual({
+          transform:
+            'translate(10px,20px) translate(50%,20px) translate3d(10px,50%,30px)'
+        });
+      });
+
       test('array with empty object', () => {
         const style = {
           transform: [{}, { scale: 2 }, {}]
