@@ -1,8 +1,8 @@
 import type { CSSProperties, HTMLAttributes } from 'react';
-import { styleq } from 'styleq';
+import { styleq, type Styles } from 'styleq';
 
 type ViewProps = Omit<HTMLAttributes<HTMLDivElement>, 'style'> & {
-  style?: Parameters<ReturnType<typeof styleq.factory>>[0];
+  style?: Styles;
 };
 
 const q = styleq.factory({ disableCache: false });

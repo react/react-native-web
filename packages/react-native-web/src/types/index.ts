@@ -7,7 +7,8 @@
 
 import type * as RN from 'react-native';
 
-// Copy of the `styleq` types, which live only in types/styleq.d.ts
+// Wider than the `styleq` types, as these also accept styles which are localized
+// before they are passed to `styleq`, e.g., `marginStart: ['left', 'right']`
 export type CompiledStyle = {
   $$css: boolean | string;
   [key: string]: string | boolean;
