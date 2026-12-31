@@ -13,7 +13,7 @@ eleventyNavigation:
 Vibration is described as a pattern of on-off pulses, which may be of varying lengths.
 :::
 
-The vibration pattern may consist of either a single integer, describing the number of milliseconds to vibrate, or an array of integers describing a pattern of vibrations and pauses. Vibration is controlled with a single method: `Vibration.vibrate()`.
+The vibration pattern may consist of either a single integer, describing the number of milliseconds to vibrate, or an array of integers describing a pattern of vibrations and pauses. On the web, an array starts with a vibration, while React Native on Android starts it with a pause, so add a `0` in front to use an Android pattern. Vibration is controlled with a single method: `Vibration.vibrate()`.
 
 ```js
 import { Vibration } from 'react-native';
