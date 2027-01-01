@@ -11,6 +11,7 @@ exports[`components/ActivityIndicator > prop "animating" > is "false" 1`] = `
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0 r-animationPlayState-1abnn5w r-visibility-11j9u27"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -47,6 +48,7 @@ exports[`components/ActivityIndicator > prop "animating" > is "true" 1`] = `
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -84,6 +86,7 @@ exports[`components/ActivityIndicator > prop "aria-label" > value is set 1`] = `
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -121,6 +124,7 @@ exports[`components/ActivityIndicator > prop "aria-live" > value is set 1`] = `
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -148,6 +152,7 @@ exports[`components/ActivityIndicator > prop "aria-live" > value is set 1`] = `
 
 exports[`components/ActivityIndicator > prop "color" 1`] = `
 <svg
+  aria-hidden="true"
   height="100%"
   viewBox="0 0 32 32"
   width="100%"
@@ -184,6 +189,7 @@ exports[`components/ActivityIndicator > prop "dataSet" > value is set 1`] = `
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -220,6 +226,7 @@ exports[`components/ActivityIndicator > prop "hidesWhenStopped" > is "false" 1`]
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0 r-animationPlayState-1abnn5w"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -256,6 +263,7 @@ exports[`components/ActivityIndicator > prop "hidesWhenStopped" > is "true" 1`] 
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0 r-animationPlayState-1abnn5w r-visibility-11j9u27"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -293,6 +301,7 @@ exports[`components/ActivityIndicator > prop "nativeID" > value is set 1`] = `
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -329,6 +338,7 @@ exports[`components/ActivityIndicator > prop "size" > is "large" 1`] = `
     class="css-view-g5y9jx r-height-1r8g8re r-width-1acpoxo r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -366,6 +376,7 @@ exports[`components/ActivityIndicator > prop "size" > is a number 1`] = `
     style="height: 30px; width: 30px;"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -403,6 +414,7 @@ exports[`components/ActivityIndicator > prop "style" > value is set 1`] = `
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"
@@ -440,6 +452,7 @@ exports[`components/ActivityIndicator > prop "testID" > value is set 1`] = `
     class="css-view-g5y9jx r-height-z80fyv r-width-19wmn03 r-animationDuration-17bb2tj r-animationIterationCount-1muvv40 r-animationKeyframes-1yef0xd r-animationTimingFunction-1ldzwu0"
   >
     <svg
+      aria-hidden="true"
       height="100%"
       viewBox="0 0 32 32"
       width="100%"

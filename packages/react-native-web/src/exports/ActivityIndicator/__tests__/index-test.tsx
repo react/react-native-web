@@ -14,6 +14,14 @@ import ActivityIndicator from '..';
 import type { HostNode } from '../../../types';
 
 describe('components/ActivityIndicator', () => {
+  test('hides the drawing from the accessibility tree', () => {
+    const { container } = render(<ActivityIndicator aria-label="Loading" />);
+    const progressbar = container.firstChild as HTMLElement;
+    const svg = progressbar.querySelector('svg');
+    expect(svg?.getAttribute('aria-hidden')).toBe('true');
+    expect(progressbar.getAttribute('aria-hidden')).toBeNull();
+  });
+
   describe('prop "aria-label"', () => {
     test('value is set', () => {
       const { container } = render(
