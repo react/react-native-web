@@ -37,7 +37,7 @@ const ActivityIndicator = (props: ActivityIndicatorProps): ReactNode => {
   } = props;
 
   const svg = (
-    <svg height="100%" viewBox="0 0 32 32" width="100%">
+    <svg aria-hidden={true} height="100%" viewBox="0 0 32 32" width="100%">
       {createSvgCircle({
         stroke: color,
         opacity: 0.2
