@@ -40,7 +40,7 @@ const LOADING = 'LOADING';
 const IDLE = 'IDLE';
 
 let _filterId = 0;
-const svgDataUriPattern = /^(data:image\/svg\+xml;utf8,)(.*)/;
+const svgDataUriPattern = /^(data:image\/svg\+xml;utf8,)(.*)/s;
 
 function createTintColorSVG(
   tintColor: Nullable<ColorValue>,

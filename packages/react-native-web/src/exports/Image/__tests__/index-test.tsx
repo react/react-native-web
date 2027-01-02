@@ -512,6 +512,18 @@ describe('components/Image', () => {
     });
   });
 
+  test('prop "source" encodes every line of an inline SVG', async () => {
+    const prefix = 'data:image/svg+xml;utf8,';
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg">\n<rect fill="#000" height="1" width="1"/>\n</svg>';
+    mockLoad();
+    const { container } = render(<Image source={{ uri: prefix + svg }} />);
+    await flushLoad();
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      prefix + encodeURIComponent(svg)
+    );
+  });
+
   // Keep last: each render increments the tint filter id used in snapshots
   test('style "filter" array', () => {
     const { container } = render(
